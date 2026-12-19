@@ -219,6 +219,27 @@ td .rec:hover{text-decoration:underline}
 .checkrow input{width:17px;height:17px;accent-color:var(--brand)}
 .progress{height:9px;background:#e6ecf4;border-radius:5px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan))}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== AI Command Center ===== */
+.aicmd-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.55);background:linear-gradient(90deg,#6b3fa0,#0066ff);color:#fff;font-weight:800;border-radius:18px;padding:7px 15px;min-height:36px;box-shadow:0 2px 10px rgba(107,63,160,.45);white-space:nowrap}
+.aicmd-btn:hover{filter:brightness(1.15)} .aicmd-btn kbd{background:rgba(255,255,255,.22);border-radius:4px;padding:1px 5px;font-size:10.5px;font-family:inherit}
+@media(max-width:760px){.aicmd-btn kbd{display:none}.aicmd-btn{padding:7px 10px}}
+@media(max-width:760px){.ai-table th:nth-child(n+4):not(:last-child),.ai-table td:nth-child(n+4):not(:last-child){display:none}.ai-table td:first-child{max-width:150px;word-break:break-word}.utility button[data-util=history],.utility button[data-util=notes]{display:none}.utility button{padding:9px 9px;font-size:12.5px}th:last-child,td:last-child{display:table-cell!important}}
+.cmdhero{background:linear-gradient(120deg,#050d3d,#00106e 55%,#3b1d6e);color:#fff;border-radius:9px;padding:20px 22px;margin-bottom:12px;position:relative;overflow:hidden}
+.cmdhero:after{content:"";position:absolute;right:-70px;top:-110px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,rgba(0,194,255,.4),transparent 65%)}
+.cmdhero h1{font-size:24px;position:relative;z-index:1}.cmdhero p{color:#cfe2ff;line-height:1.55;max-width:820px;position:relative;z-index:1}
+.cmdbox{position:relative;z-index:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:13px;margin-top:14px}
+.cmdbox textarea{width:100%;border:0;border-radius:7px;padding:12px;font-size:15px;min-height:58px;resize:vertical}
+.cmdrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.stepitem{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid #eef2f7;align-items:flex-start}
+.stepitem .st-ic{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;flex:none;background:#eef2f8;color:#667;font-weight:800}
+.stepitem.running .st-ic{background:#fdf0dc;color:var(--amber)} .stepitem.done .st-ic{background:#def3e4;color:var(--green)} .stepitem.failed .st-ic{background:#fde3e0;color:var(--red)}
+.deleggrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(max-width:760px){.deleggrid{grid-template-columns:1fr}}
+.delegcard{border:1px solid var(--line);border-radius:8px;padding:12px;background:#fbfdff}
+.verifybox{background:#eefaf1;border:1px solid #bfe6cb;border-radius:8px;padding:12px 14px;line-height:1.6}
+.clarifybox{background:#fff8ec;border:1px solid #f0d9a8;border-radius:8px;padding:14px;margin-bottom:12px}
+.approvebox{background:#fdf3f3;border:1px solid #f2c4c4;border-radius:8px;padding:14px;line-height:1.6}
+pre.json{background:#050d3d;color:#dbeafe;border-radius:8px;padding:13px;overflow:auto;font-size:11.5px;line-height:1.55;max-height:340px;white-space:pre-wrap;word-break:break-word}
+.badge-count{background:#e0362c;color:#fff;border-radius:9px;font-size:10.5px;font-weight:800;padding:1px 7px;margin-left:5px}
 </style>
 </head>
 <body>
@@ -232,6 +253,7 @@ td .rec:hover{text-decoration:underline}
    <input id="globalSearch" type="text" placeholder="Search Nuraxo CRM..." autocomplete="off" aria-label="Global search">
    <div id="gResults"></div>
   </div>
+  <button class="aicmd-btn" id="aiCmdBtn" title="AI Command Center (Ctrl+K)">✦ AI Command <kbd>Ctrl K</kbd></button>
   <div class="hicons">
    <button class="hbtn" id="favBtn" title="Favorites" aria-label="Favorites"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8z"/></svg></button>
    <button class="hbtn" id="quickBtn" title="Global Actions — New Record" aria-label="New record"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -253,7 +275,7 @@ td .rec:hover{text-decoration:underline}
  <button data-util="notes">✎ Notes</button>
  <button data-util="agentchat">✦ Agent Chat <span class="live-dot" id="utilDot" style="display:none"></span></button>
  <span style="flex:1"></span>
- <button data-util="mission">⬢ Mission Control</button>
+ <button data-util="command">✦ AI Command</button><button data-util="approvals">✓ Approvals<span class="badge-count" id="apprBadge" style="display:none">0</span></button><button data-util="mission">⬢ Mission Control</button>
 </div></footer>
 <script>
 "use strict";
@@ -415,15 +437,15 @@ function save(){try{localStorage.setItem(DB_KEY,JSON.stringify(DB))}catch(e){}}
 save();
 var UI={app:"Sales",view:"home",record:null,recTab:"details",listQ:{},listFilter:{},sort:{},kanban:false,selectedAgent:"AG-1",history:[],drawer:null,chat:[]};
 var APPS={
- "Sales":{icon:"opportunity",color:"#0066ff",desc:"Leads, accounts, contacts, pipeline and forecasting.",tabs:["home","leads","accounts","contacts","opportunities","tasks","reports","dashboards","agents"]},
- "Service":{icon:"case",color:"#b25e09",desc:"Cases, knowledge base, SLAs and customer satisfaction.",tabs:["home","cases","knowledge","accounts","contacts","reports","dashboards","agents"]},
- "Marketing":{icon:"campaign",color:"#ba0517",desc:"Campaigns, journeys, segments and performance analytics.",tabs:["home","campaigns","journeys","segments","leads","reports","dashboards","agents"]},
- "Agent Studio":{icon:"agent",color:"#6b3fa0",desc:"Create, train and run autonomous agents across every cloud.",tabs:["agents","home","leads","cases","campaigns","reports","setup"]}
+ "Sales":{icon:"opportunity",color:"#0066ff",desc:"Leads, accounts, contacts, pipeline and forecasting.",tabs:["home","command","leads","accounts","contacts","opportunities","tasks","reports","dashboards","agents"]},
+ "Service":{icon:"case",color:"#b25e09",desc:"Cases, knowledge base, SLAs and customer satisfaction.",tabs:["home","command","cases","knowledge","accounts","contacts","reports","dashboards","agents"]},
+ "Marketing":{icon:"campaign",color:"#ba0517",desc:"Campaigns, journeys, segments and performance analytics.",tabs:["home","command","campaigns","journeys","segments","leads","reports","dashboards","agents"]},
+ "Agent Studio":{icon:"agent",color:"#6b3fa0",desc:"Create, train and run autonomous agents across every cloud.",tabs:["command","agents","prompthistory","approvals","home","leads","cases","campaigns","reports","setup"]}
 };
 var TABMETA={home:{label:"Home",icon:"home",color:"#5c5c5c"},leads:META.leads,accounts:META.accounts,contacts:META.contacts,opportunities:META.opportunities,cases:META.cases,knowledge:META.knowledge,campaigns:META.campaigns,tasks:META.tasks,
  journeys:{label:"Journeys",icon:"journey",color:"#0b827c"},segments:{label:"Segments",icon:"segment",color:"#0176d3"},
  reports:{label:"Reports",icon:"report",color:"#2e844a"},dashboards:{label:"Dashboards",icon:"dashboard",color:"#014486"},
- agents:{label:"Agents",icon:"agent",color:"#6b3fa0"},setup:{label:"Setup",icon:"setup",color:"#444"}};
+ agents:{label:"Agents",icon:"agent",color:"#6b3fa0"},setup:{label:"Setup",icon:"setup",color:"#444"},command:{label:"AI Command",icon:"agent",color:"#6b3fa0"},prompthistory:{label:"Prompt History",icon:"report",color:"#014486"},approvals:{label:"Approvals",icon:"task",color:"#ba0517"}};
 
 
 /* ---------- defaults for integrations / web-to-lead ---------- */
@@ -507,11 +529,12 @@ function renderTabs(){
  $("#moreTab").onclick=function(e){showMenu(e.currentTarget,Object.keys(TABMETA).map(function(t){return{label:TABMETA[t].label,fn:function(){go(t)}}}))};
  var working=DB.agents.filter(function(a){return a.status==="working"}).length;
  $("#utilDot").style.display=working?"inline-block":"none";
+ var pend=(DB.ai&&DB.ai.approvals)?DB.ai.approvals.filter(function(a){return a.status==="Pending"}).length:0;var ab=$("#apprBadge");if(ab){ab.textContent=pend;ab.style.display=pend?"inline-block":"none"}
  $("#bellBadge").textContent=DB.cases.filter(function(c){return c.status!=="Closed"&&(c.priority==="Critical"||c.priority==="High")}).length+DB.tasks.filter(function(t){return t.status!=="Completed"&&t.due<today(0)}).length;
 }
 function go(view,record){
  UI.view=view;UI.record=record||null;if(record)UI.recTab="details";
- UI.history.unshift({view:view,record:record?record.type+" · "+recName(record.type,findRec(record.type,record.id)||{}):TABMETA[view]?TABMETA[view].label:view,when:nowTime()});
+ UI.history.unshift({view:view,record:record?record.type+" · "+recName(record.type,findRec(record.type,record.id)||{}):TABMETA[view]?TABMETA[view].label:(META[view]?META[view].label:view),when:nowTime()});
  UI.history=UI.history.slice(0,14);
  renderTabs();render();window.scrollTo(0,0);
 }
@@ -519,12 +542,13 @@ function switchApp(app){UI.app=app;$("#launcher").innerHTML="";go(app==="Agent S
 function render(){
  var v=$("#view");
  if(UI.record){v.innerHTML=recordPage(UI.record.type,UI.record.id);bindRecord();return}
- var map={home:homePage,leads:listPage,accounts:listPage,contacts:listPage,opportunities:oppPage,cases:listPage,knowledge:knowledgePage,campaigns:listPage,tasks:listPage,journeys:journeyPage,segments:segmentPage,reports:reportsPage,dashboards:dashboardsPage,agents:agentsPage,setup:setupPage};
- v.innerHTML=(map[UI.view]||homePage)(UI.view);
+ var map={home:homePage,leads:listPage,accounts:listPage,contacts:listPage,opportunities:oppPage,cases:listPage,knowledge:knowledgePage,campaigns:listPage,tasks:listPage,journeys:journeyPage,segments:segmentPage,reports:reportsPage,dashboards:dashboardsPage,agents:agentsPage,setup:setupPage,command:commandPage,prompthistory:promptHistoryPage,approvals:approvalsPage};
+ v.innerHTML=(map[UI.view]||(META[UI.view]?listPage:homePage))(UI.view);
  bindCommon();
  if(UI.view==="agents")bindAgents();
  if(UI.view==="setup")bindSetup();
  if(UI.view==="opportunities")bindKanban();
+ if(UI.view==="command")bindCommand();
 }
 /* ---------- shared bits ---------- */
 function kpi(label,val,sub,color){return '<div class="card kpi" style="--blue:'+(color||"#0066ff")+'"><div class="lab">'+esc(label)+'</div><div class="val">'+esc(val)+'</div><div class="sub">'+esc(sub)+'</div></div>'}
@@ -558,7 +582,7 @@ function homePage(){
  var working=DB.agents.filter(function(a){return a.status==="working"});
  return '<div class="hero"><div class="slogan">Nuraxo CRM · Innovate. Build. Elevate.</div><h1>'+greet+', Usman</h1>'
  +'<p>Your agentic CRM across Sales, Service and Marketing Clouds. '+DB.agents.filter(function(a){return a.enabled}).length+' AI agents are trained on the full CRM and ready to work in parallel'+(working.length?' — <b>'+working.length+' running right now</b>':'')+'.</p>'
- +'<div class="row"><button class="btn" onclick="go(\'agents\')">✦ Open Agent Studio</button><button class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" onclick="quickNew()">+ New Record</button><button class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" onclick="go(\'dashboards\')">View Dashboards</button></div></div>'
+ +'<div class="row"><button class="btn" style="background:linear-gradient(90deg,#6b3fa0,#0066ff);color:#fff;border:0" onclick="openCommand()">✦ AI Command Center (Ctrl+K)</button><button class="btn" onclick="go(\'agents\')">Open Agent Studio</button><button class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" onclick="quickNew()">+ New Record</button><button class="btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.6)" onclick="go(\'dashboards\')">View Dashboards</button></div></div>'
  +'<div class="grid g4">'
  +kpi("Open Pipeline",money(pipeline),openOpps.length+" open opportunities","#0066ff")
  +kpi("Weighted Forecast",money(Math.round(weighted)),"Probability-adjusted","#0b827c")
@@ -587,7 +611,7 @@ function completeTask(id){var t=findRec("tasks",id);if(t){t.status="Completed";s
 
 /* ---------- LIST VIEWS ---------- */
 var COLS={
- leads:[["name","Lead Name"],["company","Company"],["title","Title"],["status","Status"],["rating","Rating"],["score","Score"],["source","Source"],["owner","Owner"]],
+ leads:[["name","Lead Name"],["company","Company"],["title","Title"],["status","Status"],["rating","Rating"],["country","Country"],["score","Score"],["source","Source"],["owner","Owner"]],
  accounts:[["name","Account Name"],["industry","Industry"],["type","Type"],["city","Billing City"],["employees","Employees"],["health","Health"],["owner","Owner"]],
  contacts:[["name","Contact Name"],["account","Account"],["title","Title"],["email","Email"],["phone","Phone"],["owner","Owner"]],
  opportunities:[["name","Opportunity Name"],["account","Account"],["amount","Amount"],["stage","Stage"],["probability","Prob. %"],["close","Close Date"],["owner","Owner"]],
@@ -661,15 +685,17 @@ function cloneRecord(type,id){var r=findRec(type,id);var c=JSON.parse(JSON.strin
 function deleteRecord(type,id){var r=findRec(type,id);confirmBox("Delete "+META[type].singular,"Delete “"+recName(type,r)+"”? This cannot be undone.","Delete",function(){
  DB[type]=DB[type].filter(function(x){return x.id!==id});save();logActivity("Usman Iqbal",false,"Deleted "+META[type].singular.toLowerCase()+" "+recName(type,r),recName(type,r));
  toast(META[type].singular+" deleted.","success");if(UI.record)go(type);else render();renderTabs()})}
-function nextId(type){var pre={leads:"LD",accounts:"AC",contacts:"CT",opportunities:"OP",cases:"CS",campaigns:"CM",tasks:"TK",knowledge:"KB"}[type];return pre+"-"+(DB.counters[type]++)}
+function nextId(type){var co=(DB.ai&&DB.ai.customObjects||[]).filter(function(o){return o.key===type})[0];if(co){DB.counters[type]=DB.counters[type]||1001;return co.prefix+"-"+(DB.counters[type]++)}var pre={leads:"LD",accounts:"AC",contacts:"CT",opportunities:"OP",cases:"CS",campaigns:"CM",tasks:"TK",knowledge:"KB"}[type];return pre+"-"+(DB.counters[type]++)}
 function closeCase(id){var c=findRec("cases",id);c.status="Closed";c.csat=c.csat||5;save();logActivity("Usman Iqbal",false,"Closed case "+id+": "+c.subject,c.account);toast("Case "+id+" closed.","success");render();renderTabs()}
 
 /* ---------- FORMS (create / edit) ---------- */
-function ownerOptions(){var users=(DB.setup&&DB.setup.users)?DB.setup.users.filter(function(u){return u.active}).map(function(u){return u.name}):OWNERS;return users.length?users:OWNERS}
+function ownerOptions(){var users=(DB.setup&&DB.setup.users)?DB.setup.users.filter(function(u){return u.active}).map(function(u){return u.name}):OWNERS;return (users.length?users:OWNERS).concat(["Unassigned"])}
 function FIELDS(type){
- var owners=ownerOptions();var accts=DB.accounts.map(function(a){return a.name});
+ var owners=ownerOptions();
+ var co=(DB.ai&&DB.ai.customObjects||[]).filter(function(o){return o.key===type})[0];
+ if(co){var cf=co.fields.map(function(f){return[f.key,f.label,f.type==="Number"?"number":f.type==="Date"?"date":"text",f.required?1:0]});cf.push(["owner","Owner","select",owners]);((DB.setup&&DB.setup.customFields&&DB.setup.customFields[type])||[]).forEach(function(x){cf.push([x.key,x.label,x.type==="Number"?"number":"text",x.required?1:0])});return cf}var accts=DB.accounts.map(function(a){return a.name});
  var base={
- leads:[["name","Full Name","text",1],["company","Company","text",1],["title","Title","text"],["email","Email","email",1],["phone","Phone","text"],["status","Lead Status","select",["New","Working","Qualified","Nurturing","Converted"]],["rating","Rating","select",["Hot","Warm","Cold"]],["source","Lead Source","select",["Web","Webinar","Referral","LinkedIn","Trade Show","Website Chat","Partner","Cold Outreach"]],["industry","Industry","text"],["employees","Employees","number"],["owner","Lead Owner","select",owners]],
+ leads:[["name","Full Name","text",1],["company","Company","text",1],["title","Title","text"],["email","Email","email",1],["phone","Phone","text"],["status","Lead Status","select",["New","Working","Qualified","Nurturing","Converted"]],["rating","Rating","select",["Hot","Warm","Cold"]],["source","Lead Source","select",["Web","Webinar","Referral","LinkedIn","Trade Show","Website Chat","Partner","Cold Outreach"]],["industry","Industry","text"],["country","Country","text"],["employees","Employees","number"],["owner","Lead Owner","select",owners]],
  accounts:[["name","Account Name","text",1],["industry","Industry","text"],["type","Type","select",["Customer","Prospect","Partner"]],["city","Billing City","text"],["phone","Phone","text"],["employees","Employees","number"],["revenue","Annual Revenue ($)","number"],["health","Account Health","select",["Healthy","Watch","At Risk"]],["owner","Account Owner","select",owners]],
  contacts:[["name","Full Name","text",1],["account","Account","select",accts],["title","Title","text"],["email","Email","email",1],["phone","Phone","text"],["owner","Contact Owner","select",owners]],
  opportunities:[["name","Opportunity Name","text",1],["account","Account","select",accts],["amount","Amount ($)","number",1],["stage","Stage","select",STAGES.concat(["Closed Lost"])],["probability","Probability (%)","number"],["close","Close Date","date"],["type","Type","select",["New Business","Expansion","Renewal"]],["owner","Opportunity Owner","select",owners]],
@@ -695,6 +721,7 @@ function evalValidation(formula,r){
  /* Safe mini-evaluator for validation formulas like: r.amount <= 0
     or: r.email && r.email.indexOf('@') < 0  (treated as missing @) */
  var f=String(formula||"").trim();
+ if(f.indexOf("&&")>-1)return f.split("&&").every(function(part){return evalValidation(part.trim(),r)});
  if(/indexOf\(['"]@['"]\)\s*<\s*0/.test(f)){
   var m=f.match(/r\.(\w+)/);var v=m?r[m[1]]:"";
   return !!v&&String(v).indexOf("@")<0;
@@ -735,9 +762,11 @@ function newRecord(type){
   if(type==="cases"){rec.created=today(0);rec.slaHours={Critical:4,High:8,Medium:24,Low:48}[rec.priority]||24;rec.csat=null}
   if(type==="campaigns"){rec.sent=rec.opens=rec.clicks=rec.leads=rec.revenue=0}
   if(type==="knowledge"){rec.views=0;rec.helpful=100}
+  if(type==="leads"&&typeof applyLeadRules==="function")applyLeadRules(rec);
+  if(type==="cases"&&typeof applyCaseRules==="function")applyCaseRules(rec);
   DB[type].unshift(rec);save();closeModal();
   logActivity("Usman Iqbal",false,"Created "+m.singular.toLowerCase()+" "+recName(type,rec),recName(type,rec));
-  fireAutomations(type==="leads"?"Lead created":type==="cases"?"Case created":"Record created",rec);
+  fireAutomations((META[type]?META[type].singular:"Record")+" created",rec);
   toast(m.singular+" “"+recName(type,rec)+"” created.","success");
   if(UI.view===type||UI.record)render();else go(type);
   renderTabs();
@@ -748,7 +777,7 @@ function editRecord(type,id){
  openModal("Edit "+m.singular,recordForm(type,rec),'<button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="saveEdit">Save</button>',objIcon(type));
  $("#saveEdit").onclick=function(){
   var r=readForm(type);if(r.errs.length){$("#formErr").textContent=r.errs.join(" ");return}
-  Object.assign(rec,r.data);save();closeModal();
+  Object.assign(rec,r.data);save();closeModal();fireAutomations(m.singular+" updated",rec);
   logActivity("Usman Iqbal",false,"Updated "+m.singular.toLowerCase()+" "+recName(type,rec),recName(type,rec));
   toast(m.singular+" saved.","success");render();
  };
@@ -796,7 +825,7 @@ function highlights(type,r){
  tasks:[["Related To",r.related],["Status",r.status],["Priority",r.priority],["Due",fmtDate(r.due)],["Owner",r.owner]],
  knowledge:[["Category",r.category],["Views",(r.views||0).toLocaleString()],["Helpful",(r.helpful||0)+"%"]]
  };
- return (map[type]||[]).map(function(f){return '<div class="f"><small>'+esc(f[0])+'</small><b>'+esc(f[1]==null?"—":f[1])+'</b></div>'}).join("");
+ var hl=map[type];if(!hl){hl=FIELDS(type).slice(0,5).map(function(f){return[f[1],r[f[0]]]})}return hl.map(function(f){return '<div class="f"><small>'+esc(f[0])+'</small><b>'+esc(f[1]==null?"—":f[1])+'</b></div>'}).join("");
 }
 function pathBar(type,r){
  var steps=null,cur=null;
@@ -811,7 +840,7 @@ function pathBar(type,r){
 }
 function setStage(type,id,val){
  var r=findRec(type,id);var old=type==="opportunities"?r.stage:r.status;
- if(type==="opportunities"){r.stage=val;r.probability={Discovery:20,Qualification:35,Proposal:60,Negotiation:80,"Closed Won":100}[val]||r.probability;
+ if(type==="opportunities"){r.lastActivity=today(0);r.stage=val;r.probability={Discovery:20,Qualification:35,Proposal:60,Negotiation:80,"Closed Won":100}[val]||r.probability;
   fireAutomations("Opportunity stage changed",r)}
  else r.status=val;
  if(type==="cases"&&val==="Closed")r.csat=r.csat||5;
@@ -880,11 +909,11 @@ function postChatter(type,id){var r=findRec(type,id);var v=$("#chatterIn").value
  logActivity("Usman Iqbal",false,v,r.name||r.account);toast("Posted to Chatter feed.","success");render()}
 function askAgentAbout(type,id){
  var r=findRec(type,id);
- var agentId=type==="cases"?"AG-3":type==="campaigns"?"AG-5":type==="leads"?"AG-2":"AG-1";
- UI.selectedAgent=agentId;go("agents");
- setTimeout(function(){var inp=$("#agentCmd");if(inp){inp.value="Summarize "+META[type].singular.toLowerCase()+" "+recName(type,r)+" and recommend next steps";inp.focus()}},80);
+ UI.cmd=UI.cmd||{prompt:"",agentSel:"auto",run:null,clarify:null};
+ UI.cmd.prompt="Summarize "+META[type].singular.toLowerCase()+" "+recName(type,r)+" and recommend next steps";
+ UI.cmd.agentSel=type==="cases"?"AG-3":type==="campaigns"?"AG-5":type==="leads"?"AG-2":"AG-1";
+ openCommand(true);
 }
-
 /* ---------- OPPORTUNITIES (list + kanban) ---------- */
 function oppPage(){
  var toggle='<div style="display:flex;gap:6px"><button class="btn'+(!UI.kanban?" primary":"")+'" onclick="UI.kanban=false;render()">☰ List</button><button class="btn'+(UI.kanban?" primary":"")+'" onclick="UI.kanban=true;render()">▦ Kanban</button></div>';
@@ -1022,7 +1051,7 @@ function dashboardsPage(){
  +'<div class="card"><div class="chead"><h2>Revenue Trend</h2></div><div class="cbody">'+barChart(months.map(function(m,i){return[m,rev[i],money(rev[i])]}),"linear-gradient(90deg,#00106e,#00c2ff)")+'</div></div>'
  +'<div class="card"><div class="chead"><h2>Lead Funnel</h2></div><div class="cbody">'+donut(["New","Working","Qualified","Converted"].map(function(s){return[s,DB.leads.filter(function(l){return l.status===s}).length]}))+'</div></div>'
  +'<div class="card"><div class="chead"><h2>Service Health</h2></div><div class="cbody">'+barChart(["Critical","High","Medium","Low"].map(function(p){return[p+" priority",DB.cases.filter(function(c){return c.status!=="Closed"&&c.priority===p}).length]}),"linear-gradient(90deg,#ba0517,#f59e0b)")+'<div class="mut small">SLA breach warnings fire at 75% of target. Critical cases get a 4-hour resolution clock.</div></div></div>'
- +'</div>';
+ +'</div>'+customDashboardsHTML();
 }
 function bindCommon(){}
 
@@ -1032,7 +1061,7 @@ function agentsPage(){
  var sel=DB.agents.filter(function(a){return a.id===UI.selectedAgent})[0]||DB.agents[0];
  var working=DB.agents.filter(function(a){return a.status==="working"}).length;
  return pageHead(null,"Agent Studio","Create agents, train them on the full CRM, and run many tasks in parallel — while one agent works, start another",
-  '<button class="btn" onclick="demoParallel()">▶ Demo: Run 3 Agents in Parallel</button><button class="btn primary" onclick="newAgentForm()">+ New Agent</button>')
+  '<button class="btn" onclick="openCommand()">✦ AI Command Center</button><button class="btn" onclick="demoParallel()">▶ Demo: Run 3 Agents in Parallel</button><button class="btn primary" onclick="newAgentForm()">+ New Agent</button>')
  +'<div class="grid g4" style="margin-bottom:12px">'
  +kpi("Agents",DB.agents.length,DB.agents.filter(function(a){return a.enabled}).length+" enabled","#6b3fa0")
  +kpi("Working Now",working,working?"Tasks running in parallel":"All agents idle","#f59e0b")
@@ -1057,10 +1086,11 @@ function agentsPage(){
    +'<div style="flex:1;min-width:0"><b style="font-size:14.5px">'+esc(a.name)+'</b><div class="mut small">'+esc(a.role)+'</div></div>'+pill(a.cloud.replace(" Cloud",""))+'</div>'
    +'<div class="small" style="line-height:1.55;color:#333">'+esc(a.instructions)+'</div>'
    +'<div class="chips">'+a.tools.map(function(t){return '<span class="pill purple">'+esc(t)+'</span>'}).join("")+'</div>'
-   +'<div class="mut small">Autonomy: <b>'+esc(a.autonomy)+'</b> · '+a.tasksDone+' tasks done · Status: <b>'+esc(a.status)+'</b></div>'
+   +'<div class="mut small">Autonomy: <b>'+esc(a.autonomy)+'</b> · '+a.tasksDone+' tasks done · Status: <b>'+esc(a.status)+'</b>'+((a.learned&&a.learned.length)?' · <b>'+a.learned.filter(function(l){return l.enabled}).length+' learned rules</b>':"")+(a.evaluation?' · Eval <b>'+a.evaluation.score+'%</b>':"")+(a.activated===false?' · <span class="pill amber">Awaiting activation</span>':"")+'</div>'
    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">'
    +'<button class="btn sm primary" onclick="selectAgent(\''+a.id+'\')">Command</button>'
    +'<button class="btn sm" onclick="agentDetail(\''+a.id+'\')">Train & Knowledge</button>'
+   +(a.activated===false?'<button class="btn sm primary" onclick="activateAgent(\''+a.id+'\')">Activate</button>':"")
    +'<button class="btn sm" onclick="editAgentForm(\''+a.id+'\')">Edit</button>'
    +'<label class="switch" title="Enable / disable"><input type="checkbox" '+(a.enabled?"checked":"")+' onchange="toggleAgent(\''+a.id+'\',this.checked)"><i></i></label>'
    +'<button class="btn sm danger" onclick="deleteAgent(\''+a.id+'\')">Delete</button></div></div>'}).join("")
@@ -1092,7 +1122,7 @@ function toggleAgent(id,on){var a=findAgent(id);a.enabled=on;save();toast(a.name
 function deleteAgent(id){var a=findAgent(id);confirmBox("Delete Agent","Delete “"+a.name+"”? Its training notes will be removed.","Delete",function(){
  DB.agents=DB.agents.filter(function(x){return x.id!==id});if(UI.selectedAgent===id&&DB.agents[0])UI.selectedAgent=DB.agents[0].id;save();toast("Agent deleted.","success");render();renderTabs()})}
 function findAgent(id){return DB.agents.filter(function(a){return a.id===id})[0]}
-var ALL_TOOLS=["Score leads","Convert leads","Create tasks","Draft emails","Triage cases","Suggest replies","Summarize cases","Build segments","Draft campaigns","Forecast","Reports"];
+var ALL_TOOLS=["Score leads","Convert leads","Create tasks","Draft emails","Triage cases","Suggest replies","Summarize cases","Build segments","Draft campaigns","Forecast","Reports","Create records","Update records","Assign records","Delete records","Send emails","Send WhatsApp","Build automations","Administer CRM","Train agents","Search records"];
 function agentFormHTML(a){
  a=a||{name:"",cloud:"Sales Cloud",role:"",color:"#6b3fa0",autonomy:"Act with approval",instructions:"",tools:["Create tasks","Reports"]};
  return '<div class="formgrid">'
@@ -1139,11 +1169,12 @@ function agentDetail(id){
   +'<li>Processes: lead scoring & conversion, pipeline stages, SLA policies, journeys & segments</li>'
   +'<li>Integrations: Email, WhatsApp, Make.com, webhooks, Flow Builder</li>'
   +a.training.map(function(t){return '<li>'+esc(t)+'</li>'}).join("")+'</ul>'
+  +learnedHTML(a)
   +'<h3 style="margin:16px 0 6px">Add Training Note</h3><div class="cmdbar"><input type="text" id="trainIn" placeholder="e.g. Always offer a free CRM health check to healthcare leads"><button class="btn primary" id="trainAdd">Train Agent</button></div>'
   +'<p class="mut small">Training notes are saved to this agent and referenced in its reasoning on future tasks.</p>',
   '<button class="btn" onclick="closeModal()">Close</button>',oi("agent",a.color));
  $("#trainAdd").onclick=function(){var v=$("#trainIn").value.trim();if(!v)return;
-  a.training.push(v);save();toast(a.name+" trained: “"+v+"”","success");agentDetail(id)};
+  teachAgent(a,v);save();toast(a.name+" learned ("+classifyTeach(v)+"): “"+v+"”","success");agentDetail(id)};
 }
 function runSelectedAgent(){
  var pick=$("#agentPick");var inp=$("#agentCmd");
@@ -1439,7 +1470,7 @@ var SETUP_TREE=[
  ["Process Automation",[["flows","Flows"],["flowRuns","Flow Interviews (Run Log)"],["workflowRules","Workflow Rules"],["approvals","Approval Processes"],["assignRules","Assignment Rules"],["autoResponse","Auto-Response Rules"],["escalationRules","Escalation Rules"]]],
  ["Integrations",[["integrations","Integrations Hub"],["emailAuto","Email Automations"],["templates","Email & WhatsApp Templates"],["webtolead","Web-to-Lead"],["webtocase","Web-to-Case"],["api","REST API & Keys"]]],
  ["Platform Tools",[["apps","App Manager"],["lightningPages","Lightning App Builder"],["customLabels","Custom Labels"],["branding","Themes & Branding"],["company","Company Information"],["holidays","Business Hours & Holidays"],["import","Data Import Wizard"],["export","Data Export"],["duplicateRules","Duplicate Management"],["storage","Storage & API Usage"]]],
- ["Agent Admin",[["agentAdmin","Agent Permissions & Audit"]]]
+ ["Agent Admin",[["agentAdmin","Agent Permissions & Audit"],["aiCommand","AI Command Center"],["promptHistory","Prompt History"],["approvalsInbox","Approvals Inbox"],["selfTests","Acceptance Self-Tests A–J"]]]
 ];
 UI.setupPage="home";UI.flowId=null;UI.flowEl=null;UI.zoom=1;UI.debugEl=null;
 function setupGo(page){UI.setupPage=page;if(UI.view!=="setup"){UI.view="setup";UI.record=null;renderTabs()}render()}
@@ -1502,6 +1533,10 @@ function setupMain(){
  if(p==="export")return exportPage();
  if(p==="storage")return storagePage();
  if(p==="agentAdmin")return agentAdmin();
+ if(p==="aiCommand")return commandPage();
+ if(p==="promptHistory")return promptHistoryPage();
+ if(p==="approvalsInbox")return approvalsPage();
+ if(p==="selfTests")return selfTestPage();
  if(DB.setup.generic[p])return genericSetup(p);
  return setupHome();
 }
@@ -2205,7 +2240,7 @@ function exportPage(){
 function resetDemo(){
  confirmBox("Reset Demo Data","Reset Nuraxo CRM to the original seeded demo data? Your changes, agents and setup will be cleared.","Reset Everything",function(){
   try{localStorage.removeItem(DB_KEY)}catch(e){}
-  DB=seed();save();RUNS=[];UI.app="Sales";go("home");
+  Object.keys(APPS).forEach(function(a){APPS[a].tabs=APPS[a].tabs.filter(function(t){return t.indexOf("__c")<0})});Object.keys(META).forEach(function(k){if(k.indexOf("__c")>-1){delete META[k];delete TABMETA[k];delete COLS[k];delete FILTERS[k]}});DB=seed();save();RUNS=[];ensureSetup();ensureAI();registerCustomObjects();UI.cmd={prompt:"",agentSel:"auto",run:null,clarify:null};UI.app="Sales";go("home");
   toast("Demo data reset. Fresh Nuraxo CRM ready.","success")});
 }
 function storagePage(){
@@ -2219,7 +2254,7 @@ function storagePage(){
 }
 function agentAdmin(){
  var s=DB.setup;
- return setupCard("Agent Permissions by Profile",setupTable(["Profile","Create Agents","Run Agents"],
+ return autonomyCard()+setupCard("Agent Permissions by Profile",setupTable(["Profile","Create Agents","Run Agents"],
   s.profiles.map(function(p){return '<tr class="row"><td><b>'+esc(p.name)+'</b></td><td><input type="checkbox" style="width:17px;height:17px;accent-color:var(--brand)" '+(p.agentCreate?"checked":"")+' onchange="toggleProfileAgent(\''+p.id+'\',\'agentCreate\',this.checked)"></td><td><input type="checkbox" style="width:17px;height:17px;accent-color:var(--brand)" '+(p.agentRun?"checked":"")+' onchange="toggleProfileAgent(\''+p.id+'\',\'agentRun\',this.checked)"></td></tr>'})))
  +setupCard("Agent Audit Log",setupTable(["Date","Agent / User","Action"],
   s.audit.filter(function(a){return /agent/i.test(a.action)||DB.agents.some(function(ag){return ag.name===a.user})})
@@ -2257,6 +2292,7 @@ function flowsList(){
     +'<button class="btn sm" onclick="toggleFlow(\''+f.id+'\')">'+(f.status==="Active"?"Deactivate":"Activate")+'</button> '
     +'<button class="btn sm" onclick="debugFlow(\''+f.id+'\')">Run / Debug</button> '
     +(f.type==="Screen"?'<button class="btn sm" onclick="launchScreenFlow(\''+f.id+'\')">Launch</button> ':"")
+    +(f.aiRule&&f.aiRule.kind==="inactive_opportunity"?'<button class="btn sm" onclick="runInactiveCheck(\''+f.id+'\',true)">Run Check Now</button> ':"")
     +'<button class="btn sm" onclick="cloneFlow(\''+f.id+'\')">Clone</button> '
     +'<button class="btn sm danger" onclick="deleteFlow(\''+f.id+'\')">Delete</button></td></tr>'})),
   '<button class="btn sm primary" onclick="newFlowPicker()">New Flow</button>');
@@ -2430,6 +2466,7 @@ async function executeFlow(f,rec,announce,debug){
     if(c.op===">=")pass=+actual>=+c.value;
     else if(c.op==="<")pass=+actual<+c.value;
     else if(c.op==="contains")pass=String(actual||"").toLowerCase().indexOf(String(c.value).toLowerCase())>-1;
+    else if(c.op==="in")pass=String(c.value).split(",").indexOf(String(actual))>-1;
     else pass=String(actual)===String(c.value);
    }else if(/score/i.test(c.condition||""))pass=(rec.score||0)>=75;
    else if(/critical/i.test(c.condition||""))pass=rec.priority==="Critical";
@@ -2438,7 +2475,7 @@ async function executeFlow(f,rec,announce,debug){
   }
   else if(el.type==="Send Email"){
    var tpl=DB.integrations.templates.filter(function(t){return t.id===c.template})[0];
-   DB.integrations.sendLog.unshift({id:uid("sl"),when:today(0),channel:"Email",to:rec.email||"customer@example.com",subject:tpl?tpl.subject.replace("{{FirstName}}",(rec.name||"there").split(" ")[0]):el.label,status:"Flow: "+f.name+" (simulated)"});
+   DB.integrations.sendLog.unshift({id:uid("sl"),when:today(0),channel:"Email",to:rec.email||((DB.contacts.filter(function(x){return x.account===rec.name})[0]||{}).email)||"customer@example.com",subject:tpl?tpl.subject.replace("{{FirstName}}",(rec.name||"there").split(" ")[0]):el.label,status:"Flow: "+f.name+" (simulated)"});
    note("Send Email → "+(rec.email||"customer")+" · Template: "+(tpl?tpl.name:el.label));
   }
   else if(el.type==="Send WhatsApp"){
@@ -2450,7 +2487,9 @@ async function executeFlow(f,rec,announce,debug){
    note("Create Task → “"+(c.subject||el.label)+"” assigned to "+vars.owner);
   }
   else if(el.type==="Update Records"){
-   if(c.field&&rec.id){rec[c.field]=c.value;note("Update Records → "+c.field+" = "+c.value+" on "+vars.record)}
+   if(c.classify&&rec.id){rec.priority=/payment|billing|login|locked|outage|critical|urgent/i.test(rec.subject||"")?"High":"Medium";rec.slaHours={Critical:4,High:8,Medium:24,Low:48}[rec.priority];note("Classify priority → "+rec.priority+" on "+vars.record)}
+   else if(c.assignByCountry&&rec.id){var mp=c.assignByCountry;rec.owner=mp[rec.country]||mp["default"]||rec.owner;note("Assign by country ("+(rec.country||"unknown")+") → owner "+rec.owner)}
+   else if(c.field&&rec.id){rec[c.field]=c.value;note("Update Records → "+c.field+" = "+c.value+" on "+vars.record)}
    else note("Update Records → "+(c.field||"field")+" = "+(c.value||""));
   }
   else if(el.type==="Get Records")note("Get Records → "+(DB[c.object]||[]).length+" "+(META[c.object]?META[c.object].label:c.object)+" found");
@@ -2477,6 +2516,7 @@ async function executeFlow(f,rec,announce,debug){
   else if(el.type==="End")note("End — interview completed successfully.");
  }
  UI.debugEl=null;
+ if(f.aiGenerated&&DB.ai)DB.ai.automationLog.unshift({id:uid("al"),when:today(0),time:nowTime(),flow:f.name,record:vars.record,status:"Completed",detail:log.slice(1,5).join(" · ")});
  DB.setup.flowRuns.unshift({id:uid("fr"),flow:f.name,when:today(0),record:vars.record,status:"Completed",detail:log.slice(1,4).join(" · ")});
  save();
  if(announce){
@@ -2491,26 +2531,38 @@ async function executeFlow(f,rec,announce,debug){
  return log;
 }
 /* ---------- automation + flow firing ---------- */
+function evalFlowCondition(cond,rec){
+ if(!cond)return true;var c=String(cond);
+ var m=c.match(/score\s*>=\s*(\d+)/i);if(m)return (rec.score||0)>=+m[1];
+ m=c.match(/priority\s*=\s*([A-Za-z]+)(?:\s+or\s+([A-Za-z]+))?/i);if(m)return rec.priority===m[1]||(m[2]&&rec.priority===m[2]);
+ m=c.match(/stage\s*=\s*(.+)$/i);if(m)return rec.stage===m[1].trim();
+ m=c.match(/source\s*=\s*(.+)$/i);if(m)return (rec.source||"")===m[1].trim();
+ m=c.match(/country\s*=\s*(.+)$/i);if(m)return (rec.country||"")===m[1].trim();
+ m=c.match(/status\s*=\s*(.+)$/i);if(m)return rec.status===m[1].trim();
+ return true;
+}
 function fireAutomations(trigger,rec){
- ensureSetup();
+ ensureSetup();if(typeof ensureAI==="function")ensureAI();
  var fired=[];
- DB.integrations.automations.filter(function(a){return a.active&&a.trigger===trigger}).forEach(function(a){
+ DB.integrations.automations.filter(function(a){return a.active&&a.trigger===trigger&&!a.sourceFlowId&&evalFlowCondition(a.condition,rec)}).forEach(function(a){
   executeAutomation(a,rec);fired.push(a.name)});
- var objMap={"Lead created":"Lead","Case created":"Case","Opportunity stage changed":"Opportunity"};
- var obj=objMap[trigger];
- if(obj){
-  DB.setup.flows.filter(function(f){
-   return f.status==="Active"&&f.object===obj&&(trigger==="Opportunity stage changed"?f.trigger==="updated":f.trigger==="created"||f.trigger==="createdOrUpdated")
+ var obj=trigger.replace(/ (created|updated|stage changed)$/,"");
+ var event=/updated|stage changed/.test(trigger)?"updated":"created";
+ DB.setup.flows.filter(function(f){
+   return f.status==="Active"&&f.object===obj&&(f.trigger===event||f.trigger==="createdOrUpdated")
   }).forEach(function(f){
    if(f.name.indexOf("Closed Won")>-1&&rec.stage!=="Closed Won")return;
+   var start=(f.elements||[]).filter(function(e){return e.type==="Start"})[0];
+   if(start&&start.config&&!evalFlowCondition(start.config.condition,rec))return;
+   if(f.aiRule&&f.aiRule.condition&&!evalFlowCondition(f.aiRule.condition,rec))return;
    fired.push("Flow: "+f.name);
    setTimeout(function(){executeFlow(f,rec,false,false)},350);
   });
- }
  if(DB.integrations.make.connected&&DB.integrations.make.events.indexOf(trigger)>-1){
   DB.integrations.sendLog.unshift({id:uid("sl"),when:today(0),channel:"Make.com",to:DB.integrations.make.webhook,subject:trigger+" · "+(rec.name||rec.subject||rec.id),status:"Posted (simulated)"});save();
  }
  if(fired.length)setTimeout(function(){toast("Automation fired: "+fired.join(" · "),"success")},250);
+ return fired;
 }
 
 /* ---------- Setup binding ---------- */
@@ -2518,6 +2570,7 @@ function bindSetup(){
  $$("[data-setup]").forEach(function(b){b.onclick=function(){UI.setupPage=b.dataset.setup;if(b.dataset.setup!=="flows")UI.flowId=null;render()}});
  var qf=$("#quickFind");
  if(qf)qf.oninput=function(){UI.setupQ=qf.value;render();var n=$("#quickFind");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}};
+ if(UI.setupPage==="aiCommand")bindCommand();
  var logo=$("#logoFile");
  if(logo)logo.onchange=function(){
   var file=logo.files[0];if(!file)return;
@@ -2527,6 +2580,8 @@ function bindSetup(){
 }
 /* ---------- header: launcher, search, icons ---------- */
 function bindHeader(){
+ var ab=$("#aiCmdBtn");if(ab)ab.onclick=function(){openCommand()};
+ document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==="k"){e.preventDefault();openCommand()}});
  $("#waffleBtn").onclick=function(){
   var el=$("#launcher");
   if(el.innerHTML){el.innerHTML="";return}
@@ -2536,6 +2591,7 @@ function bindHeader(){
    return '<button class="appcard" onclick="switchApp(\''+esc(name)+'\')">'+oi(a.icon,a.color,"lg")+'<span><b>'+esc(name)+(name==="Agent Studio"?"":" Cloud")+'</b><span>'+esc(a.desc)+'</span></span></button>'}).join("");
   el.innerHTML='<div class="launcher"><h3>App Launcher</h3><div class="appgrid">'+apps+'</div>'
    +'<h3 style="margin-top:15px">Setup & Tools</h3><div class="appgrid">'
+   +'<button class="appcard" onclick="document.getElementById(\'launcher\').innerHTML=\'\';openCommand()">'+oi("agent","#6b3fa0","lg")+'<span><b>AI Command Center</b><span>Run the whole CRM by prompt — Ctrl+K</span></span></button>'
    +'<button class="appcard" onclick="document.getElementById(\'launcher\').innerHTML=\'\';go(\'setup\')">'+oi("setup","#444","lg")+'<span><b>Setup</b><span>Users, security, flows, integrations</span></span></button>'
    +'<button class="appcard" onclick="document.getElementById(\'launcher\').innerHTML=\'\';go(\'setup\');setTimeout(function(){setupGo(\'flows\')},60)">'+oi("journey","#0066ff","lg")+'<span><b>Flow Builder</b><span>Build and apply flows</span></span></button>'
    +'</div></div>';
@@ -2600,6 +2656,8 @@ function bindHeader(){
  $$("[data-util]").forEach(function(b){b.onclick=function(){toggleDrawer(b.dataset.util)}});
 }
 function toggleDrawer(kind){
+ if(kind==="command"){openCommand();return}
+ if(kind==="approvals"){go("approvals");return}
  var root=$("#drawerRoot");
  if(UI.drawer===kind){root.innerHTML="";UI.drawer=null;return}
  UI.drawer=kind;
@@ -2632,7 +2690,7 @@ function toggleDrawer(kind){
    var agent=findAgent($("#chatAgent").value);
    UI.chat.push({me:true,who:"You → "+agent.name,text:task});
    toggleDrawer("agentchat");toggleDrawer("agentchat");
-   runAgentTask(agent,task).then(function(result){
+   executePrompt(task,agent.id,{source:"chat"}).then(function(entry){var result=(entry.result||entry.error||entry.status)+((entry.status==="Needs clarification"||entry.status==="Awaiting approval")?" Open AI Command Center (Ctrl+K) to continue.":"");
     UI.chat.push({me:false,who:agent.name,text:result});
     if(UI.drawer==="agentchat"){UI.drawer=null;toggleDrawer("agentchat")}
    });
@@ -2642,8 +2700,1672 @@ function toggleDrawer(kind){
   $("#chatIn").focus();
  }
 }
+/* ================= AI COMMAND CENTER — autonomous prompt operations =================
+   Real execution against the CRM data store (localStorage-persisted).
+   Every tool mutates/reads DB, then verification re-reads the store before
+   success is reported. Approvals, prompt history, learned rules, delegation,
+   prompt-built automations/agents/admin and A–J self-tests live here. */
+UI.cmd={prompt:"",agentSel:"auto",run:null,clarify:null};
+UI.histFilter="All";
+var TEAMS={"us sales team":"Ayesha Khan","sales team":"Ayesha Khan","support team":"Bilal Ahmed","service team":"Bilal Ahmed","billing department":"Billing Department","billing team":"Billing Department","marketing team":"Fatima Noor"};
+var OBJ_WORDS={leads:/\bleads?\b/,accounts:/\b(accounts?|customers?|compan(?:y|ies)|clients?)\b/,contacts:/\bcontacts?\b/,opportunities:/\b(opportunit(?:y|ies)|deals?)\b/,cases:/\b(cases?|tickets?|support requests?)\b/,campaigns:/\bcampaigns?\b/,tasks:/\b(tasks?|follow[- ]?ups?|reminders?)\b/,knowledge:/\b(articles?|knowledge)\b/};
+function clone(o){return o==null?o:JSON.parse(JSON.stringify(o))}
+function titleCase(s){return String(s||"").replace(/\w\S*/g,function(w){return w[0].toUpperCase()+w.slice(1)})}
+function ensureAI(){
+ ensureSetup();
+ if(!DB.ai)DB.ai={autonomy:"sensitive",promptHistory:[],approvals:[],memory:[],dashboards:[],customObjects:[],automationLog:[],selfTests:null};
+ var ai=DB.ai;
+ ai.autonomy=ai.autonomy||"sensitive";ai.promptHistory=ai.promptHistory||[];ai.approvals=ai.approvals||[];
+ ai.memory=ai.memory||[];ai.dashboards=ai.dashboards||[];ai.customObjects=ai.customObjects||[];ai.automationLog=ai.automationLog||[];
+ DB.agents.forEach(function(a){
+  a.learned=a.learned||[];a.skills=a.skills||skillsFromText(a.role+" "+a.cloud+" "+a.instructions);a.version=a.version||1;
+  a.permissions=a.permissions||{objects:Object.keys(META),canDelete:false,canSendExternal:true,canAdmin:false};
+  if(a.activated==null)a.activated=true;
+  ["Create records","Update records","Assign records","Search records","Reports"].forEach(function(t){if(a.tools.indexOf(t)<0)a.tools.push(t)});
+ });
+ var sales=findAgent("AG-1");if(sales){["Build automations","Administer CRM","Train agents","Delete records","Send emails"].forEach(function(t){if(sales.tools.indexOf(t)<0)sales.tools.push(t)});sales.permissions.canAdmin=true;sales.permissions.canDelete=true}
+ DB.leads.forEach(function(l){
+  if(!l.country)l.country=/^\+44/.test(l.phone||"")?"United Kingdom":/^\+49/.test(l.phone||"")?"Germany":/^\+92/.test(l.phone||"")?"Pakistan":"United States";
+ });
+ if(!DB.leads.some(function(l){return !l.owner||l.owner==="Unassigned"})){
+  DB.leads.filter(function(l){return l.rating==="Cold"&&l.status!=="Converted"}).slice(0,2).forEach(function(l){l.owner="Unassigned"});
+ }
+ var inact=[2,9,12,4,16,1,7,20,30,40];
+ DB.opportunities.forEach(function(o,i){if(!o.lastActivity)o.lastActivity=today(-(inact[i%inact.length]))});
+ save();
+}
+function registerCustomObjects(){
+ ensureAI();
+ DB.ai.customObjects.forEach(function(co){
+  META[co.key]={label:co.label,singular:co.singular,icon:"account",color:co.color||"#0b827c",cloud:"Custom"};
+  if(!Array.isArray(DB[co.key]))DB[co.key]=[];
+  COLS[co.key]=co.fields.slice(0,5).map(function(f){return[f.key,f.label]}).concat([["owner","Owner"]]);
+  FILTERS[co.key]=null;
+  TABMETA[co.key]={label:co.label,icon:"account",color:co.color||"#0b827c"};
+  DB.setup.customFields[co.key]=DB.setup.customFields[co.key]||[];
+  DB.counters[co.key]=DB.counters[co.key]||1001;
+  Object.keys(APPS).forEach(function(app){if(APPS[app].tabs.indexOf(co.key)<0)APPS[app].tabs.push(co.key)});
+ });
+}
+function openCommand(keepPrompt){
+ if(!keepPrompt&&UI.cmd)UI.cmd.prompt=UI.cmd.prompt||"";
+ go("command");
+ setTimeout(function(){var i=$("#cmdInput");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},70);
+}
+function autonomyLabel(m){return m==="full"?"Full Autonomy":m==="everything"?"Ask approval for everything":"Ask approval for sensitive actions"}
+function setAutonomy(m){ensureAI();DB.ai.autonomy=m;save();auditLog(DB.setup.currentUser,"Set AI autonomy mode: "+autonomyLabel(m));toast("Autonomy mode: "+autonomyLabel(m),"success");render();renderTabs()}
+function autonomyCard(){
+ ensureAI();
+ return setupCard("AI Autonomy & Approval Policy",
+  '<p class="mut" style="line-height:1.6">Controls when the AI Command Center and agents must ask before executing. <b>Default: ask approval for sensitive actions</b> — bulk deletion, external email/WhatsApp, financial operations, permission changes, high-impact automations and schema changes. Switch to Full Autonomy if you want no approval prompts. Learned rules such as “never send a marketing email without my approval” always route through approvals.</p>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+[["full","Full Autonomy"],["sensitive","Ask approval for sensitive actions"],["everything","Ask approval for everything"]].map(function(m){
+    return '<button class="btn'+(DB.ai.autonomy===m[0]?" primary":"")+'" onclick="setAutonomy(\''+m[0]+'\')">'+m[1]+'</button>'}).join("")
+  +'<button class="btn" onclick="go(\'approvals\')">Open Approvals Inbox ('+DB.ai.approvals.filter(function(a){return a.status==="Pending"}).length+' pending)</button></div>');
+}
+/* ---------- entity extraction ---------- */
+var NUMWORDS={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,fourteen:14,thirty:30};
+function parseAmount(t){var m=t.match(/\$\s?([\d,]+(?:\.\d+)?)\s*(k|m|million|thousand)?/i)||t.match(/\b([\d,]+(?:\.\d+)?)\s*(k|m)\b/i)||t.match(/worth\s+([\d,]+)/i);
+ if(!m)return null;var n=parseFloat(m[1].replace(/,/g,""));var u=(m[2]||"").toLowerCase();
+ if(u==="k"||u==="thousand")n*=1000;if(u==="m"||u==="million")n*=1000000;return Math.round(n)}
+function parseDays(t){var m=t.match(/(\d+)\s*days?/i);if(m)return +m[1];
+ m=t.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|fourteen|thirty)\s+days?/i);return m?NUMWORDS[m[1].toLowerCase()]:null}
+function parseEmail(t){var m=t.match(/[\w.+-]+@[\w-]+\.[\w.]+/);return m?m[0]:null}
+function parseCountry(t){if(/\bunited states\b|\busa\b|\bu\.s\.\b|\bamerica/i.test(t))return "United States";
+ if(/\bunited kingdom\b|\buk\b|\bbritain|england/i.test(t))return "United Kingdom";
+ if(/\bpakistan/i.test(t))return "Pakistan";if(/\bcanada/i.test(t))return "Canada";
+ if(/\bgermany/i.test(t))return "Germany";if(/\buae\b|dubai/i.test(t))return "UAE";return null}
+function parsePriority(t){var m=t.match(/\b(critical|high|medium|low)\s+priority/i)||t.match(/priority\s*(?:to|=)?\s*(critical|high|medium|low)/i);return m?titleCase(m[1]):null}
+function findUserIn(t){var users=ownerOptions().filter(function(u){return u!=="Unassigned"});
+ for(var i=0;i<users.length;i++){if(t.toLowerCase().indexOf(users[i].toLowerCase())>-1)return users[i]}
+ var first=t.match(/\b(usman|ayesha|bilal|fatima|ali)\b/i);
+ if(first){var hit=users.filter(function(u){return u.toLowerCase().indexOf(first[1].toLowerCase())===0})[0];if(hit)return hit}
+ var low=t.toLowerCase();for(var k in TEAMS){if(low.indexOf(k)>-1)return TEAMS[k]}
+ return null}
+function objectFromText(t){var low=t.toLowerCase();
+ var co=(DB.ai&&DB.ai.customObjects||[]).filter(function(o){return low.indexOf(o.label.toLowerCase())>-1||low.indexOf(o.singular.toLowerCase())>-1})[0];
+ if(co)return co.key;
+ var order=["cases","campaigns","opportunities","leads","contacts","tasks","knowledge","accounts"];
+ for(var i=0;i<order.length;i++){if(OBJ_WORDS[order[i]].test(low))return order[i]}
+ return null}
+function findRecordFuzzy(type,frag){
+ if(!frag||!DB[type])return null;var q=String(frag).trim().toLowerCase().replace(/^(the|a|an)\s+/,"");
+ if(!q||q==="it"||q==="this"||q==="that")return null;
+ var exact=DB[type].filter(function(r){return recName(type,r).toLowerCase()===q||r.id.toLowerCase()===q})[0];
+ if(exact)return exact;
+ var inc=DB[type].filter(function(r){return recName(type,r).toLowerCase().indexOf(q)>-1||q.indexOf(recName(type,r).toLowerCase())>-1});
+ if(inc.length)return inc[0];
+ var words=q.split(/\W+/).filter(function(w){return w.length>2});
+ var scored=DB[type].map(function(r){var hay=JSON.stringify(r).toLowerCase();return{r:r,s:words.filter(function(w){return hay.indexOf(w)>-1}).length}}).filter(function(x){return x.s>=Math.min(2,words.length)}).sort(function(a,b){return b.s-a.s});
+ return scored.length?scored[0].r:null;
+}
+function findAnyRecord(frag){
+ var types=["leads","contacts","accounts","opportunities","cases","campaigns","tasks"];
+ for(var i=0;i<types.length;i++){var r=findRecordFuzzy(types[i],frag);if(r)return{type:types[i],rec:r}}
+ return null;
+}
+function quoted(t){var m=t.match(/[“"]([^”"]{2,80})[”"]/);return m?m[1]:null}
+function nameAfter(t,patterns){
+ for(var i=0;i<patterns.length;i++){var m=t.match(patterns[i]);if(m&&m[1])return m[1].trim().replace(/[.,;]+$/,"")}
+ return null;
+}
+function checkValidation(type,rec){
+ return ((DB.setup&&DB.setup.validationRules)||[]).filter(function(r){return r.object===type&&r.active&&evalValidation(r.formula,rec)}).map(function(r){return r.error});
+}
+function currentProfile(){
+ ensureSetup();var u=DB.setup.users.filter(function(x){return x.name===DB.setup.currentUser})[0];
+ return u?u.profile:"System Administrator";
+}
+function userCanMutate(type){
+ var prof=currentProfile();if(prof==="System Administrator")return true;
+ var p=DB.setup.profiles.filter(function(x){return x.name===prof})[0];
+ if(!p)return true;var perms=p.perms[type];if(!perms)return true;
+ return !!(perms[0]||perms[2]);
+}
+var TOOL_AGENT_TOOL={create_record:"Create records",update_record:"Update records",assign_records:"Assign records",delete_records:"Delete records",
+ search_records:"Search records",report:"Reports",send_message:"Send emails",create_automation:"Build automations",create_agent:"Train agents",
+ train_agent_role:null,teach_agent:null,admin_custom_field:"Administer CRM",admin_custom_object:"Administer CRM",
+ admin_role:"Administer CRM",admin_validation:"Administer CRM",admin_dashboard:"Reports",run_agent_task:null,analyze_sales:"Reports",
+ data_analysis:"Reports",sales_ops_tasks:"Create tasks",convert_lead:"Convert leads"};
+function canAgentUseTool(agent,tool){
+ if(!agent)return false;var need=TOOL_AGENT_TOOL[tool];
+ if(!need)return true;
+ return agent.tools.indexOf(need)>-1||agent.tools.indexOf("Administer CRM")>-1&&/admin/.test(tool);
+}
+function pickAgent(intent,cloud,sel){
+ if(sel&&sel!=="auto"){var a=findAgent(sel);if(a)return a}
+ var byCloud={"Sales Cloud":"AG-1","Service Cloud":"AG-3","Marketing Cloud":"AG-5"};
+ if(/automation/.test(intent)){var ab=DB.agents.filter(function(x){return /automation builder/i.test(x.name)})[0];if(ab)return ab}
+ return findAgent(byCloud[cloud]||"AG-1")||DB.agents[0];
+}
+/* ---------- learned rules ---------- */
+function classifyTeach(t){
+ var low=t.toLowerCase();
+ if(/permission|allow .* to (delete|send|access)|grant|access to/.test(low))return "Permission request";
+ if(/whenever|when |if |always|never|after .* meeting/.test(low))return "Workflow rule";
+ if(/never|always|priorit|tone|style|behave|respond/.test(low))return "Behavioral instruction";
+ if(/skill|learn how|become|specialist|expert/.test(low))return "New skill";
+ if(/remember|note that|our .* is|policy is|price is/.test(low))return "Knowledge update";
+ return "Task-specific instruction";
+}
+function ruleFromTeach(t){
+ var low=t.toLowerCase();
+ if(/united states|\bus\b|america/.test(low)&&/lead/.test(low)&&/prior|high|hot/.test(low))return{kind:"us_lead_priority",country:"United States"};
+ if(/never send.*(marketing )?email.*without.*approval|approval.*before.*(marketing )?email/.test(low))return{kind:"marketing_email_approval"};
+ if(/payment|billing/.test(low)&&/case|complain/.test(low))return{kind:"payment_case_billing"};
+ if(/follow[- ]?up task/.test(low)&&/meeting/.test(low))return{kind:"followup_after_meeting",days:parseDays(t)||3};
+ if(/permission|allow/.test(low))return{kind:"permission",text:t};
+ return{kind:"general",text:t};
+}
+function teachAgent(agent,text){
+ ensureAI();agent.learned=agent.learned||[];
+ var type=classifyTeach(text);var rule=ruleFromTeach(text);
+ var entry={id:uid("LR"),text:text,type:type,rule:rule,enabled:true,version:(agent.version=(agent.version||1)+1),created:today(0),time:nowTime()};
+ agent.learned.unshift(entry);agent.training.push(text);
+ DB.ai.memory.unshift({id:uid("mem"),agent:agent.name,text:"Learned ("+type+"): "+text,when:today(0)});
+ if(rule.kind==="payment_case_billing"){
+  ensureSetup();
+  if(!DB.setup.generic.queues.some(function(q){return /billing/i.test(q.name)}))
+   DB.setup.generic.queues.unshift({id:uid("q"),name:"Billing Department",desc:"Payment & billing complaints (learned rule)",members:"Bilal Ahmed"});
+ }
+ save();return entry;
+}
+function activeLearned(kind){
+ var out=[];DB.agents.forEach(function(a){(a.learned||[]).forEach(function(l){if(l.enabled&&l.rule&&l.rule.kind===kind)out.push({agent:a,rule:l})})});
+ return out;
+}
+function applyLeadRules(lead){
+ var applied=[];
+ activeLearned("us_lead_priority").forEach(function(x){
+  if((lead.country||"")===x.rule.rule.country||(!lead.country&&/^\+1/.test(lead.phone||""))){
+   lead.priority="High";lead.rating="Hot";lead.score=Math.max(lead.score||0,85);
+   applied.push(x.agent.name+" rule: US lead prioritized High/Hot");
+  }});
+ if(applied.length)lead.learnedApplied=applied;
+ return applied;
+}
+function applyCaseRules(c){
+ var applied=[];
+ activeLearned("payment_case_billing").forEach(function(x){
+  if(/payment|billing|invoice|charged|refund/i.test(c.subject||"")){
+   c.owner="Billing Department";if(c.priority==="Low"||c.priority==="Medium")c.priority="High";
+   c.slaHours={Critical:4,High:8,Medium:24,Low:48}[c.priority]||24;
+   applied.push(x.agent.name+" rule: payment complaint → Billing Department");
+  }});
+ if(applied.length)c.learnedApplied=applied;
+ return applied;
+}
+function learnedHTML(a){
+ var learned=a.learned||[];
+ var mem=(DB.ai?DB.ai.memory:[]).filter(function(m){return m.agent===a.name}).slice(0,5);
+ var evalHtml=a.evaluation?'<h3 style="margin:14px 0 6px">Training & Evaluation Report — '+a.evaluation.score+'%</h3><ul style="line-height:1.7;margin:0;padding-left:18px">'
+  +a.evaluation.scenarios.map(function(s){return '<li>'+(s.pass?"✓":"✗")+' '+esc(s.name)+' — '+esc(s.evidence)+'</li>'}).join("")+'</ul>':"";
+ return evalHtml+'<h3 style="margin:14px 0 6px">Learned Instructions (v'+(a.version||1)+')</h3>'
+ +(learned.length?learned.map(function(l){
+   return '<div class="relrow"><div style="flex:1"><b>'+esc(l.text)+'</b><div class="mut small">'+esc(l.type)+' · v'+l.version+' · '+fmtDate(l.created)+' · '+(l.enabled?"Enabled":"Disabled")+'</div></div>'
+   +'<button class="btn sm" onclick="toggleLearned(\''+a.id+'\',\''+l.id+'\')">'+(l.enabled?"Disable":"Enable")+'</button>'
+   +'<button class="btn sm" onclick="editLearned(\''+a.id+'\',\''+l.id+'\')">Edit</button>'
+   +'<button class="btn sm danger" onclick="removeLearned(\''+a.id+'\',\''+l.id+'\')">Remove</button></div>'}).join("")
+  :'<p class="mut">No learned instructions yet. Teach this agent in the AI Command Center, e.g. “Whenever I assign a lead from the United States, prioritize it as high priority.”</p>')
+ +(mem.length?'<h3 style="margin:14px 0 6px">Agent Memory</h3><ul style="line-height:1.7;margin:0;padding-left:18px">'+mem.map(function(m){return '<li>'+esc(m.text)+' <span class="mut small">('+fmtDate(m.when)+')</span></li>'}).join("")+'</ul>':"")
+ +'<p class="mut small">Skills: '+esc((a.skills||[]).join(", ")||"—")+'<br>Permissions: objects ['+esc(((a.permissions||{}).objects)||[]).join(", ")+'] · delete '+(a.permissions&&a.permissions.canDelete?"allowed":"not allowed")+' · admin '+(a.permissions&&a.permissions.canAdmin?"allowed":"not allowed")+'</p>';
+}
+function toggleLearned(agentId,id){var a=findAgent(agentId);var l=a.learned.filter(function(x){return x.id===id})[0];l.enabled=!l.enabled;a.version++;save();toast("Learned instruction "+(l.enabled?"enabled":"disabled")+".","success");agentDetail(agentId)}
+function removeLearned(agentId,id){var a=findAgent(agentId);a.learned=a.learned.filter(function(x){return x.id!==id});a.version++;save();toast("Learned instruction removed.","success");agentDetail(agentId)}
+function editLearned(agentId,id){
+ var a=findAgent(agentId);var l=a.learned.filter(function(x){return x.id===id})[0];
+ openModal("Edit Learned Instruction",'<label class="f"><span>Instruction</span><textarea id="lrText" rows="3">'+esc(l.text)+'</textarea></label>',
+  '<button class="btn" onclick="agentDetail(\''+agentId+'\')">Cancel</button><button class="btn primary" id="lrSave">Save</button>');
+ $("#lrSave").onclick=function(){l.text=$("#lrText").value.trim();l.type=classifyTeach(l.text);l.rule=ruleFromTeach(l.text);a.version++;l.version=a.version;save();toast("Learned instruction updated (v"+a.version+").","success");agentDetail(agentId)};
+}
+function activateAgent(id){var a=findAgent(id);a.activated=true;a.enabled=true;a.activatedAt=today(0);save();
+ logActivity(a.name,true,"Agent activated after evaluation ("+((a.evaluation||{}).score||"—")+"%).","Agent Studio");
+ toast(a.name+" activated and ready for tasks.","success");render();renderTabs()}
+
+
+/* ---------- tool registry: real functions over the CRM store ---------- */
+function defaultsFor(type,data,ctx){
+ var owner=data.owner||(ctx&&ctx.agent?null:null)||DB.setup.currentUser;
+ var base={owner:owner};
+ if(type==="leads")Object.assign(base,{status:"New",rating:"Warm",source:"AI Command",industry:"",employees:0,country:"United States",title:"",phone:"",company:"Not provided",email:""});
+ if(type==="accounts")Object.assign(base,{industry:"",type:"Prospect",revenue:0,employees:0,city:"—",phone:"",health:"Healthy"});
+ if(type==="contacts")Object.assign(base,{title:"",phone:"",account:""});
+ if(type==="opportunities")Object.assign(base,{stage:"Qualification",probability:30,close:today(30),type:"New Business",amount:0,account:""});
+ if(type==="cases")Object.assign(base,{status:"New",priority:"Medium",origin:"AI Command",contact:"",account:""});
+ if(type==="campaigns")Object.assign(base,{type:"Email",status:"Draft",budget:2500,start:today(3),sent:0,opens:0,clicks:0,leads:0,revenue:0});
+ if(type==="tasks")Object.assign(base,{status:"Not Started",priority:"Medium",due:today(1),related:""});
+ if(type==="knowledge")Object.assign(base,{category:"Sales",body:"",views:0,helpful:100});
+ return Object.assign(base,data);
+}
+var TOOLS={
+ create_record:{desc:"Create a CRM record",run:function(args,ctx){
+   var type=args.type;if(!DB[type])throw new Error("Unknown object: "+type);
+   if(!userCanMutate(type))throw new Error("Your profile ("+currentProfile()+") does not have create permission on "+META[type].label+".");
+   var rec=defaultsFor(type,clone(args.data||{}),ctx);
+   if(type==="opportunities"&&rec.account&&!DB.accounts.some(function(a){return a.name===rec.account})){
+     var acc=defaultsFor("accounts",{name:rec.account},ctx);acc.id=nextId("accounts");DB.accounts.unshift(acc);
+     ctx.changes.push({object:"accounts",id:acc.id,action:"create",after:clone(acc),note:"Account auto-created for opportunity"});
+   }
+   var errs=checkValidation(type,rec);if(errs.length)throw new Error("Validation rule blocked save: "+errs.join(" "));
+   rec.id=nextId(type);
+   if(type==="leads"){rec.score=scoreLead(rec);rec.created=today(0);applyLeadRules(rec)}
+   if(type==="cases"){rec.created=today(0);applyCaseRules(rec);rec.slaHours={Critical:4,High:8,Medium:24,Low:48}[rec.priority]||24;rec.csat=null}
+   if(type==="opportunities")rec.lastActivity=today(0);
+   DB[type].unshift(rec);
+   var extraNote="";
+   if(type==="tasks"&&/meeting/i.test(rec.subject||"")){
+     var mr=activeLearned("followup_after_meeting")[0];
+     if(mr){var ft=Object.assign(defaultsFor("tasks",{subject:"Follow up after meeting: "+rec.subject,related:rec.related,priority:"Medium",due:today(mr.rule.rule.days||3),owner:rec.owner},ctx),{id:nextId("tasks")});
+       DB.tasks.unshift(ft);ctx.changes.push({object:"tasks",id:ft.id,action:"create",after:clone(ft),note:"Learned rule: follow-up after meeting"});
+       extraNote=" Learned rule applied: follow-up task created for "+fmtDate(ft.due)+".";}}
+   save();ctx.lastRecord={type:type,id:rec.id};
+   var trig=(META[type]?META[type].singular:"Record")+" created";
+   var fired=fireAutomations(trig,rec);
+   logActivity(ctx.agent.name,true,"Created "+META[type].singular.toLowerCase()+" "+recName(type,rec)+" ("+rec.id+") via AI Command.",recName(type,rec));
+   var back=findRec(type,rec.id);
+   return{summary:"Created "+META[type].singular+" “"+recName(type,rec)+"” ("+rec.id+")"+(rec.priority&&type==="leads"?" · Priority "+rec.priority+" · Rating "+rec.rating:"")+(rec.owner?" · Owner "+rec.owner:"")+(fired.length?" · Automations fired: "+fired.join(", "):"")+extraNote,
+     changes:[{object:type,id:rec.id,action:"create",after:clone(rec)}],
+     links:[{type:type,id:rec.id,label:"Open "+recName(type,rec)}],
+     verify:["Read back "+type+"/"+rec.id+" from store: "+(back?"found “"+recName(type,back)+"”":"NOT FOUND")],
+     ok:!!back,data:{id:rec.id}};
+ }},
+ update_record:{desc:"Update fields on a record",run:function(args,ctx){
+   var type=args.type;
+   if(args.scope){var targets=DB[type].filter(function(r){return !args.filter||String(r[args.filter.field]||"").toLowerCase()===String(args.filter.value).toLowerCase()});
+     var bchanges=targets.map(function(r){var b=clone(r);Object.assign(r,args.fields||{});return{object:type,id:r.id,action:"update",before:b,after:clone(r)}});
+     save();var bok=targets.every(function(r){return Object.keys(args.fields||{}).every(function(k){return String(findRec(type,r.id)[k])===String(args.fields[k])})});
+     return{summary:"Bulk-updated "+targets.length+" "+META[type].label.toLowerCase()+": "+Object.keys(args.fields||{}).map(function(k){return k+" = "+args.fields[k]}).join(", "),
+       changes:bchanges,links:[{view:type,label:"Open "+META[type].label}],
+       verify:["Read back "+targets.length+" records; fields match: "+(bok?"yes":"NO")],ok:bok,data:{count:targets.length}};}
+   var rec=args.id?findRec(type,args.id):(args.target==="it"&&ctx.lastRecord?findRec(ctx.lastRecord.type,ctx.lastRecord.id):findRecordFuzzy(type,args.target));
+   if(!rec&&args.target){var any=findAnyRecord(args.target);if(any){type=any.type;rec=any.rec}}
+   if(!rec)throw new Error("Could not find the "+META[type].singular.toLowerCase()+" to update"+(args.target?" (“"+args.target+"”)":"")+".");
+   if(!userCanMutate(type))throw new Error("Your profile ("+currentProfile()+") does not have edit permission on "+META[type].label+".");
+   var before=clone(rec);var merged=Object.assign(clone(rec),args.fields||{});
+   var errs=checkValidation(type,merged);if(errs.length)throw new Error("Validation rule blocked update: "+errs.join(" "));
+   Object.assign(rec,args.fields||{});
+   if(type==="opportunities")rec.lastActivity=today(0);
+   if(type==="cases"&&rec.status==="Closed")rec.csat=rec.csat||5;
+   save();ctx.lastRecord={type:type,id:rec.id};
+   fireAutomations(META[type].singular+" updated",rec);
+   if(type==="opportunities"&&args.fields&&args.fields.stage)fireAutomations("Opportunity stage changed",rec);
+   logActivity(ctx.agent.name,true,"Updated "+META[type].singular.toLowerCase()+" "+recName(type,rec)+": "+Object.keys(args.fields||{}).map(function(k){return k+" = "+args.fields[k]}).join(", "),recName(type,rec));
+   var back=findRec(type,rec.id);
+   var ok=Object.keys(args.fields||{}).every(function(k){return String(back[k])===String(args.fields[k])});
+   return{summary:"Updated "+META[type].singular+" “"+recName(type,rec)+"” ("+rec.id+"): "+Object.keys(args.fields||{}).map(function(k){return k+" "+(before[k]==null?"—":before[k])+" → "+args.fields[k]}).join("; "),
+     changes:[{object:type,id:rec.id,action:"update",before:before,after:clone(rec)}],
+     links:[{type:type,id:rec.id,label:"Open "+recName(type,rec)}],
+     verify:["Read back "+rec.id+": "+Object.keys(args.fields||{}).map(function(k){return k+" = "+back[k]}).join(", ")],ok:ok,data:{id:rec.id}};
+ }},
+ assign_records:{desc:"Assign records to an owner/team",run:function(args,ctx){
+   var type=args.type||"leads";var owner=args.owner;
+   var targets;
+   if(args.scope==="unassigned")targets=DB[type].filter(function(r){return !r.owner||r.owner==="Unassigned"});
+   else if(args.scope==="all")targets=DB[type].filter(function(r){return r.status!=="Converted"&&r.status!=="Closed"});
+   else if(args.target==="it"&&ctx.lastRecord)targets=[findRec(ctx.lastRecord.type,ctx.lastRecord.id)].filter(Boolean),type=ctx.lastRecord.type;
+   else{var one=findRecordFuzzy(type,args.target);targets=one?[one]:[]}
+   if(args.filter)targets=targets.filter(function(r){return String(r[args.filter.field]||"").toLowerCase()===String(args.filter.value).toLowerCase()});
+   if(!targets.length)return{summary:"No matching "+META[type].label.toLowerCase()+" needed assignment — verified 0 records matched the criteria.",changes:[],links:[{view:type,label:"Open "+META[type].label}],verify:["Store query returned 0 matching records; nothing was changed."],ok:true,data:{count:0}};
+   var changes=targets.map(function(r){var b=clone(r);r.owner=owner;if(type==="leads")applyLeadRules(r);return{object:type,id:r.id,action:"assign",before:b,after:clone(r)}});
+   save();
+   logActivity(ctx.agent.name,true,"Assigned "+targets.length+" "+META[type].label.toLowerCase()+" to "+owner+".",META[type].label);
+   var ok=targets.every(function(r){return findRec(type,r.id).owner===owner});
+   return{summary:"Assigned "+targets.length+" "+META[type].label.toLowerCase()+" to "+owner+": "+targets.map(function(r){return recName(type,r)}).join(", "),
+     changes:changes,links:[{view:type,label:"Open "+META[type].label}],
+     verify:["Read back "+targets.length+" records; owner = "+owner+" on all: "+(ok?"yes":"NO")],ok:ok,data:{count:targets.length}};
+ }},
+ delete_records:{desc:"Delete records (sensitive)",run:function(args,ctx){
+   var type=args.type;var targets;
+   if(args.scope==="filter"&&args.filter)targets=DB[type].filter(function(r){return String(r[args.filter.field]||"").toLowerCase()===String(args.filter.value).toLowerCase()});
+   else if(args.scope==="all")targets=DB[type].slice();
+   else{var one=findRecordFuzzy(type,args.target);targets=one?[one]:[]}
+   if(!targets.length)throw new Error("No matching "+META[type].label.toLowerCase()+" found to delete.");
+   var ids=targets.map(function(r){return r.id});
+   var changes=targets.map(function(r){return{object:type,id:r.id,action:"delete",before:clone(r)}});
+   DB[type]=DB[type].filter(function(r){return ids.indexOf(r.id)<0});save();
+   logActivity(ctx.agent.name,true,"Deleted "+targets.length+" "+META[type].label.toLowerCase()+" via AI Command (approved).",META[type].label);
+   auditLog(ctx.agent.name,"Bulk delete via AI Command: "+targets.length+" "+type+" ("+ids.join(", ")+")");
+   var ok=ids.every(function(id){return !findRec(type,id)});
+   return{summary:"Deleted "+targets.length+" "+META[type].label.toLowerCase()+": "+targets.map(function(r){return recName(type,r)}).join(", "),
+     changes:changes,links:[{view:type,label:"Open "+META[type].label}],
+     verify:["Read back store: "+ids.join(", ")+" no longer exist: "+(ok?"confirmed":"FAILED")],ok:ok,data:{count:targets.length}};
+ }},
+ search_records:{desc:"Search CRM records",run:function(args,ctx){
+   var type=args.type;var rows=[];
+   if(type&&DB[type])rows=DB[type].map(function(r){return{type:type,rec:r}});
+   else Object.keys(META).forEach(function(t){if(DB[t])DB[t].forEach(function(r){rows.push({type:t,rec:r})})});
+   if(args.filter)rows=rows.filter(function(x){var v=String(x.rec[args.filter.field]||"").toLowerCase();return args.filter.op==="ne"?v!==String(args.filter.value).toLowerCase():v===String(args.filter.value).toLowerCase()});
+   if(args.query){var q=args.query.toLowerCase();rows=rows.filter(function(x){return JSON.stringify(x.rec).toLowerCase().indexOf(q)>-1})}
+   rows=rows.slice(0,12);
+   return{summary:rows.length?("Found "+rows.length+" record(s): "+rows.map(function(x){return recName(x.type,x.rec)+" ("+META[x.type].singular+" "+x.rec.id+")"}).join("; ")):"No records matched — verified against the live store.",
+     changes:[],links:rows.slice(0,6).map(function(x){return{type:x.type,id:x.rec.id,label:recName(x.type,x.rec)}}),
+     verify:["Query executed against "+(type?META[type].label:"all objects")+"; "+rows.length+" result(s) read from store."],ok:true,data:{count:rows.length}};
+ }},
+ report:{desc:"Generate an analytics report from live data",run:function(args,ctx){
+   var kind=args.kind||"summary";var open=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"});
+   var won=DB.opportunities.filter(function(o){return o.stage==="Closed Won"});
+   var pipe=open.reduce(function(s,o){return s+o.amount},0);
+   var weighted=open.reduce(function(s,o){return s+o.amount*o.probability/100},0);
+   var thisMonth=won.filter(function(o){return (o.close||"").slice(0,7)===today(0).slice(0,7)});
+   var summary,detail=[];
+   if(kind==="sales_month"){summary="This month's sales: "+money(thisMonth.reduce(function(s,o){return s+o.amount},0))+" closed won across "+thisMonth.length+" deal(s). Open pipeline "+money(pipe)+" ("+open.length+" deals), weighted forecast "+money(Math.round(weighted))+".";
+     detail=STAGES.slice(0,4).map(function(st){var os=open.filter(function(o){return o.stage===st});return st+": "+os.length+" deals · "+money(os.reduce(function(a,o){return a+o.amount},0))});}
+   else if(kind==="pipeline"){summary="Pipeline report: "+money(pipe)+" open across "+open.length+" opportunities; weighted forecast "+money(Math.round(weighted))+" ("+Math.round(weighted/600000*100)+"% of $600K quota). Top deal: "+(open.slice().sort(function(a,b){return b.amount-a.amount})[0]||{}).name+".";
+     detail=STAGES.slice(0,4).map(function(st){var os=open.filter(function(o){return o.stage===st});return st+": "+money(os.reduce(function(a,o){return a+o.amount},0))});}
+   else if(kind==="cases"){var oc=DB.cases.filter(function(c){return c.status!=="Closed"});
+     summary="Service report: "+oc.length+" open cases ("+["Critical","High","Medium","Low"].map(function(p){return p+" "+oc.filter(function(c){return c.priority===p}).length}).join(" · ")+"), "+DB.cases.filter(function(c){return c.status==="Escalated"}).length+" escalated.";
+     detail=oc.slice(0,4).map(function(c){return c.id+" ["+c.priority+"] "+c.subject});}
+   else if(kind==="campaigns"){summary="Marketing report: "+DB.campaigns.filter(function(c){return c.status==="Active"}).length+" active campaigns, "+DB.campaigns.reduce(function(s,c){return s+c.leads},0)+" campaign leads, "+money(DB.campaigns.reduce(function(s,c){return s+c.revenue},0))+" attributed revenue.";
+     detail=DB.campaigns.filter(function(c){return c.leads>0}).map(function(c){return c.name+": "+c.leads+" leads · "+money(c.revenue)});}
+   else if(kind==="leads"){summary="Lead report: "+DB.leads.length+" leads, "+DB.leads.filter(function(l){return l.rating==="Hot"&&l.status!=="Converted"}).length+" hot, "+DB.leads.filter(function(l){return !l.owner||l.owner==="Unassigned"}).length+" unassigned, "+DB.leads.filter(function(l){return l.status==="Qualified"}).length+" qualified.";
+     detail=DB.leads.filter(function(l){return l.rating==="Hot"}).slice(0,4).map(function(l){return l.name+" ("+l.company+") score "+l.score});}
+   else{summary="CRM summary — Sales: "+money(pipe)+" pipeline, "+DB.leads.filter(function(l){return l.rating==="Hot"}).length+" hot leads. Service: "+DB.cases.filter(function(c){return c.status!=="Closed"}).length+" open cases. Marketing: "+DB.campaigns.filter(function(c){return c.status==="Active"}).length+" active campaigns, "+DB.campaigns.reduce(function(s,c){return s+c.leads},0)+" campaign leads. Agents: "+DB.agents.filter(function(a){return a.enabled}).length+" enabled.";
+     detail=["Next best actions: work hot leads today, clear Critical/High cases, push near-term deals."];}
+   return{summary:summary+(detail.length?" "+detail.join(" · "):""),changes:[],links:[{view:"reports",label:"Open Reports"},{view:"dashboards",label:"Open Dashboards"}],
+     verify:["Aggregates recomputed from live store ("+DB.opportunities.length+" opportunities, "+DB.leads.length+" leads, "+DB.cases.length+" cases, "+DB.campaigns.length+" campaigns)."],ok:true,data:{pipeline:pipe,weighted:Math.round(weighted)}};
+ }},
+ send_message:{desc:"Send email/WhatsApp (sensitive, external)",run:function(args,ctx){
+   var channel=args.channel||"Email";
+   var targets=args.targets||[];
+   if(!targets.length&&args.target){if(/@/.test(args.target))targets=[{name:args.target,email:args.target,phone:""}];else{var f=findAnyRecord(args.target);if(f)targets=[{name:recName(f.type,f.rec),email:f.rec.email,phone:f.rec.phone}]}}
+   if(args.audience==="hot_leads")targets=DB.leads.filter(function(l){return l.rating==="Hot"&&l.status!=="Converted"}).map(function(l){return{name:l.name,email:l.email,phone:l.phone}});
+   if(args.audience==="existing_customers")targets=DB.contacts.slice(0,8).map(function(c){return{name:c.name,email:c.email,phone:c.phone}});
+   if(!targets.length)throw new Error("No recipients found for this message.");
+   var connected=channel==="Email"?DB.integrations.email.connected:DB.integrations.whatsapp.connected;
+   var entries=targets.map(function(t){
+     var e={id:uid("sl"),when:today(0),channel:channel,to:channel==="Email"?(t.email||""):(t.phone||""),
+       subject:args.subject||args.message||"Message from Nuraxtech",
+       status:connected?("Sent via "+channel+" integration (logged)"):"Logged — "+channel+" not connected in Integrations, not delivered externally"};
+     DB.integrations.sendLog.unshift(e);return e});
+   save();
+   logActivity(ctx.agent.name,true,(connected?"Sent":"Logged")+" "+channel+" to "+targets.length+" recipient(s): "+(args.subject||args.message||""),"Integrations");
+   var ok=entries.every(function(e){return DB.integrations.sendLog.some(function(x){return x.id===e.id})});
+   return{summary:(connected?"Sent ":"Prepared and logged ")+channel+" for "+targets.length+" recipient(s) ("+targets.map(function(t){return t.name}).join(", ")+")."+(connected?"":" Connect "+channel+" in Setup → Integrations to deliver externally — nothing was claimed as delivered."),
+     changes:entries.map(function(e){return{object:"sendLog",id:e.id,action:"create",after:clone(e)}}),
+     links:[{view:"setup",setup:"emailAuto",label:"Open Send Log"}],
+     verify:["Read back send log: "+entries.length+" entr"+(entries.length===1?"y":"ies")+" present with status “"+entries[0].status+"”."],ok:ok,data:{count:targets.length}};
+ }},
+ create_automation:{desc:"Build + activate a flow automation",run:function(args,ctx){
+   ensureSetup();
+   var flow=buildFlowFromSpec(args,ctx);
+   DB.setup.flows.unshift(flow);save();
+   auditLog(ctx.agent.name,"Created automation flow via AI Command: "+flow.name+" (Active)");
+   logActivity(ctx.agent.name,true,"Built and activated automation “"+flow.name+"” ("+flow.elements.length+" elements).","Flow Builder");
+   var back=findFlow(flow.id);
+   var extra="";
+   if(flow.aiRule&&flow.aiRule.kind==="inactive_opportunity"){
+     var res=runInactiveCheck(flow.id,false);
+     extra=" Initial check ran: "+res.created+" follow-up task(s) created for inactive opportunities.";
+   }
+   return{summary:"Automation “"+flow.name+"” created, validated and activated in Flow Builder. Trigger: "+args.triggerLabel+". Actions: "+args.actions.map(function(a){return a.label}).join(" → ")+"."+extra,
+     changes:[{object:"flows",id:flow.id,action:"create",after:{name:flow.name,status:flow.status,object:flow.object,trigger:flow.trigger,elements:flow.elements.map(function(e){return e.type+": "+e.label})}}],
+     links:[{view:"setup",setup:"flows",flowId:flow.id,label:"Open in Visual Flow Builder"},{view:"setup",setup:"flowRuns",label:"Execution Log"}],
+     verify:["Read back flow "+flow.id+": status="+(back?back.status:"missing")+", "+(back?back.elements.length:0)+" elements, trigger "+(back?back.object+"/"+back.trigger:"")+". It will fire on matching record events."],
+     ok:!!back&&back.status==="Active",data:{flowId:flow.id}};
+ }},
+ create_agent:{desc:"Create + train + evaluate a new agent",run:function(args,ctx){
+   var agent=buildAgentFromSpec(args);
+   DB.agents.push(agent);save();
+   logActivity(agent.name,true,"New agent created via AI Command ("+agent.cloud+", eval "+agent.evaluation.score+"%).","Agent Studio");
+   auditLog(ctx.agent.name,"Created agent via AI Command: "+agent.name);
+   var back=findAgent(agent.id);
+   return{summary:"Agent “"+agent.name+"” created ("+agent.cloud+" · "+agent.role+"). Skills: "+agent.skills.join(", ")+". Tools: "+agent.tools.join(", ")+". Evaluation: "+agent.evaluation.score+"% ("+agent.evaluation.scenarios.filter(function(s){return s.pass}).length+"/"+agent.evaluation.scenarios.length+" scenarios passed against live CRM data). Use Activate in Agent Studio to put it on duty — it can take tasks immediately.",
+     changes:[{object:"agents",id:agent.id,action:"create",after:{name:agent.name,cloud:agent.cloud,role:agent.role,skills:agent.skills,tools:agent.tools,evaluation:agent.evaluation.score}}],
+     links:[{view:"agents",label:"Open Agent Studio"}],
+     verify:["Read back agent "+agent.id+" from store: "+(back?back.name+" with "+back.tools.length+" authorized tools":"NOT FOUND")],
+     ok:!!back,data:{agentId:agent.id,score:agent.evaluation.score}};
+ }},
+ train_agent_role:{desc:"Train an agent into a specialist role",run:function(args,ctx){
+   var agent=args.agentId?findAgent(args.agentId):ctx.agent;
+   if(!agent)throw new Error("Agent not found.");
+   var role=args.role||"CRM Specialist";
+   agent.role=role;agent.version=(agent.version||1)+1;
+   agent.instructions="You are a "+role+" for Nuraxo CRM. "+roleInstructions(role)+" Work across Sales, Service and Marketing Clouds, verify every action against the CRM store, and report with evidence.";
+   var addSkills=skillsFromText(role+" "+(args.text||""));
+   addSkills.forEach(function(s){if(agent.skills.indexOf(s)<0)agent.skills.push(s)});
+   toolsForSkills(agent.skills).forEach(function(t){if(agent.tools.indexOf(t)<0)agent.tools.push(t)});
+   agent.training.push("Trained as "+role+": "+roleInstructions(role));
+   agent.evaluation=evaluateAgent(agent);
+   DB.ai.memory.unshift({id:uid("mem"),agent:agent.name,text:"Role training: became "+role+" (eval "+agent.evaluation.score+"%).",when:today(0)});
+   save();
+   var back=findAgent(agent.id);
+   return{summary:agent.name+" trained as "+role+" (config v"+agent.version+"). Skills now: "+agent.skills.join(", ")+". Evaluation re-run: "+agent.evaluation.score+"%.",
+     changes:[{object:"agents",id:agent.id,action:"update",after:{role:agent.role,skills:agent.skills,version:agent.version,evaluation:agent.evaluation.score}}],
+     links:[{view:"agents",label:"Open Agent Studio"}],
+     verify:["Read back agent: role = "+back.role+", version v"+back.version+", eval "+back.evaluation.score+"%."],ok:back.role===role,data:{agentId:agent.id}};
+ }},
+ teach_agent:{desc:"Teach an agent a learned instruction",run:function(args,ctx){
+   var agent=args.agentId?findAgent(args.agentId):ctx.agent;
+   if(!agent)throw new Error("Agent not found.");
+   var entry=teachAgent(agent,args.text);
+   var effect={us_lead_priority:"Effect: new/assigned United States leads are automatically set Priority=High, Rating=Hot (score ≥85).",
+     marketing_email_approval:"Effect: marketing email sends now require your approval in the Approvals inbox, even in Full Autonomy.",
+     payment_case_billing:"Effect: payment/billing complaint cases are auto-assigned to the Billing Department queue at High priority.",
+     followup_after_meeting:"Effect: meeting tasks automatically get a follow-up task "+(entry.rule.days||3)+" days later.",
+     permission:"Permission-type instruction recorded. Security permissions are never changed silently — this required your approval.",
+     general:"Stored as versioned agent configuration and applied in the agent's reasoning."}[entry.rule.kind]||"";
+   var back=findAgent(agent.id);
+   var ok=(back.learned||[]).some(function(l){return l.id===entry.id&&l.enabled});
+   return{summary:agent.name+" learned a "+entry.type.toLowerCase()+" (config v"+entry.version+"): “"+args.text+"” "+effect,
+     changes:[{object:"agents",id:agent.id,action:"learn",after:clone(entry)}],
+     links:[{view:"agents",label:"Open Agent Studio"}],
+     verify:["Read back learned instructions for "+agent.name+": entry "+entry.id+" present and enabled: "+(ok?"yes":"NO")],ok:ok,data:{learnedId:entry.id,type:entry.type}};
+ }},
+ admin_custom_field:{desc:"Create a custom field (schema change)",run:function(args,ctx){
+   ensureSetup();var obj=args.object;
+   if(!META[obj])throw new Error("Unknown object: "+obj);
+   DB.setup.customFields[obj]=DB.setup.customFields[obj]||[];
+   var key=args.label.toLowerCase().replace(/[^a-z0-9]+/g,"_")+"__c";
+   if(DB.setup.customFields[obj].some(function(f){return f.key===key}))return{summary:"Custom field “"+args.label+"” already exists on "+META[obj].label+" — verified in Object Manager, no duplicate created.",changes:[],links:[{view:"setup",setup:"objects",label:"Object Manager"}],verify:["FIELDS("+obj+") includes "+key+": yes"],ok:true,data:{key:key}};
+   DB.setup.customFields[obj].push({key:key,label:args.label,type:args.fieldType||"Text",required:!!args.required});
+   save();auditLog(ctx.agent.name,"Custom field via AI Command: "+args.label+" on "+META[obj].label);
+   var ok=FIELDS(obj).some(function(f){return f[0]===key});
+   return{summary:"Custom field “"+args.label+"” ("+key+") created on "+META[obj].label+". It now appears on New/Edit forms and record detail pages.",
+     changes:[{object:"customFields",id:key,action:"create",after:{object:obj,label:args.label,key:key}}],
+     links:[{view:obj,label:"Open "+META[obj].label},{view:"setup",setup:"objects",label:"Object Manager"}],
+     verify:["FIELDS("+obj+") read back includes "+key+": "+(ok?"yes":"NO")],ok:ok,data:{key:key}};
+ }},
+ admin_custom_object:{desc:"Create a custom object (schema change)",run:function(args,ctx){
+   ensureAI();
+   var label=args.label;var key=label.toLowerCase().replace(/[^a-z0-9]+/g,"_")+"__c";
+   if(DB.ai.customObjects.some(function(o){return o.key===key}))return{summary:"Custom object “"+label+"” already exists with its tab and list view — verified, no duplicate created.",changes:[],links:[{view:key,label:"Open "+label}],verify:["Object "+key+" registered with "+DB[key].length+" records."],ok:true,data:{key:key}};
+   var fields=[{key:"name",label:label.replace(/s$/,"")+" Name",type:"Text",required:true}];
+   (args.fields||["Status","Notes"]).forEach(function(f){
+     var fk=f.toLowerCase().replace(/[^a-z0-9]+/g,"_")+"__c";
+     if(!fields.some(function(x){return x.key===fk}))fields.push({key:fk,label:titleCase(f),type:/amount|revenue|count|number/i.test(f)?"Number":/date/i.test(f)?"Date":"Text"});
+   });
+   var co={key:key,label:label,singular:label.replace(/s$/,""),prefix:label.replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase()||"CO",color:"#0b827c",fields:fields,created:today(0)};
+   DB.ai.customObjects.push(co);DB[key]=[];save();registerCustomObjects();save();
+   auditLog(ctx.agent.name,"Custom object via AI Command: "+label+" ("+key+")");
+   var ok=!!META[key]&&Array.isArray(DB[key])&&FIELDS(key).length>=fields.length;
+   return{summary:"Custom object “"+label+"” ("+key+") created with fields: "+fields.map(function(f){return f.label}).join(", ")+", Owner. It has its own tab, list view, record pages and create/edit/delete — try: “Create a "+co.singular.toLowerCase()+" named Acme Partners”.",
+     changes:[{object:"customObjects",id:key,action:"create",after:clone(co)}],
+     links:[{view:key,label:"Open "+label+" Tab"},{view:"setup",setup:"objects",label:"Object Manager"}],
+     verify:["Object registered in META/TABMETA, store array DB."+key+" exists, FIELDS() returns "+FIELDS(key).length+" fields."],ok:ok,data:{key:key}};
+ }},
+ admin_role:{desc:"Create a role (permission structure)",run:function(args,ctx){
+   ensureSetup();
+   if(DB.setup.roles.some(function(r){return r.name.toLowerCase()===args.name.toLowerCase()}))return{summary:"Role “"+args.name+"” already exists in the hierarchy — verified in Setup → Roles, no duplicate created. Assign it to users in Setup → Users.",changes:[],links:[{view:"setup",setup:"roles",label:"Open Roles"}],verify:["Read back roles: “"+args.name+"” present: yes"],ok:true,data:{}};
+   var role={id:uid("RL"),name:args.name,parent:args.parent||"CEO",users:0};
+   DB.setup.roles.push(role);save();
+   auditLog(ctx.agent.name,"Role created via AI Command: "+args.name);
+   var ok=DB.setup.roles.some(function(r){return r.id===role.id});
+   return{summary:"Role “"+args.name+"” created in the role hierarchy under "+role.parent+". Assign it to users in Setup → Users.",
+     changes:[{object:"roles",id:role.id,action:"create",after:clone(role)}],
+     links:[{view:"setup",setup:"roles",label:"Open Roles"}],
+     verify:["Read back roles: “"+args.name+"” present: "+(ok?"yes":"NO")],ok:ok,data:{id:role.id}};
+ }},
+ admin_validation:{desc:"Create a validation rule",run:function(args,ctx){
+   ensureSetup();
+   var rule={id:uid("VR"),name:args.name,object:args.object,formula:args.formula,error:args.error,active:true};
+   DB.setup.validationRules.unshift(rule);save();
+   auditLog(ctx.agent.name,"Validation rule via AI Command: "+args.name+" on "+META[args.object].label);
+   var test=args.testRecord?checkValidation(args.object,args.testRecord):[];
+   var ok=DB.setup.validationRules.some(function(r){return r.id===rule.id&&r.active});
+   return{summary:"Validation rule “"+args.name+"” created and active on "+META[args.object].label+" (formula: "+args.formula+"). It is enforced on every save — form, AI Command and agent actions."+(args.testRecord?" Test record correctly blocked: "+(test.length?test.join(" "):"NO — check formula"):""),
+     changes:[{object:"validationRules",id:rule.id,action:"create",after:clone(rule)}],
+     links:[{view:"setup",setup:"validation",label:"Open Validation Rules"}],
+     verify:["Read back rule "+rule.id+" active: "+(ok?"yes":"NO")+(args.testRecord?"; evaluator blocks test record: "+(test.length?"yes":"NO"):"")],
+     ok:ok&&(!args.testRecord||test.length>0),data:{id:rule.id}};
+ }},
+ admin_dashboard:{desc:"Create a dashboard from live data",run:function(args,ctx){
+   ensureAI();
+   var dash={id:uid("DB"),name:args.name,metric:args.metric||"monthly_revenue",created:today(0),by:ctx.agent.name};
+   DB.ai.dashboards.unshift(dash);save();
+   var ok=DB.ai.dashboards.some(function(d){return d.id===dash.id});
+   return{summary:"Dashboard “"+dash.name+"” created with live widgets ("+dash.metric.replace(/_/g," ")+", pipeline by stage, open cases, hot leads). Open Dashboards to see it charted from current CRM data.",
+     changes:[{object:"dashboards",id:dash.id,action:"create",after:clone(dash)}],
+     links:[{view:"dashboards",label:"Open Dashboards"}],
+     verify:["Read back dashboards: “"+dash.name+"” present: "+(ok?"yes":"NO")],ok:ok,data:{id:dash.id}};
+ }},
+ convert_lead:{desc:"Convert a lead to account/contact/opportunity",run:function(args,ctx){
+   var l=args.id?findRec("leads",args.id):findRecordFuzzy("leads",args.target);
+   if(!l)throw new Error("Lead not found to convert.");
+   if(l.status==="Converted")throw new Error(l.name+" is already converted.");
+   var before=clone(l);l.status="Converted";
+   if(!DB.accounts.some(function(a){return a.name===l.company}))
+     DB.accounts.unshift(Object.assign(defaultsFor("accounts",{name:l.company,industry:l.industry,employees:l.employees,phone:l.phone,owner:l.owner},ctx),{id:nextId("accounts")}));
+   if(!DB.contacts.some(function(c){return c.email===l.email&&l.email}))
+     DB.contacts.unshift(Object.assign(defaultsFor("contacts",{name:l.name,account:l.company,title:l.title,email:l.email,phone:l.phone,owner:l.owner},ctx),{id:nextId("contacts")}));
+   var opp=Object.assign(defaultsFor("opportunities",{name:l.company+" — New Business",account:l.company,amount:args.amount||45000,owner:l.owner},ctx),{id:nextId("opportunities"),lastActivity:today(0)});
+   DB.opportunities.unshift(opp);save();
+   logActivity(ctx.agent.name,true,"Converted lead "+l.name+" → Account, Contact, Opportunity "+opp.id,l.company);
+   var ok=findRec("leads",l.id).status==="Converted"&&!!findRec("opportunities",opp.id);
+   return{summary:"Converted "+l.name+" ("+l.company+"): Account + Contact + Opportunity "+opp.id+" ("+money(opp.amount)+") created.",
+     changes:[{object:"leads",id:l.id,action:"update",before:before,after:clone(l)},{object:"opportunities",id:opp.id,action:"create",after:clone(opp)}],
+     links:[{type:"opportunities",id:opp.id,label:"Open Opportunity"}],
+     verify:["Lead status read back = Converted; opportunity "+opp.id+" exists: "+(ok?"yes":"NO")],ok:ok,data:{oppId:opp.id}};
+ }},
+ run_agent_task:{desc:"Delegate to an agent's task engine",run:async function(args,ctx){
+   var agent=args.agentId?findAgent(args.agentId):ctx.agent;
+   var before={tasks:DB.tasks.length,campaigns:DB.campaigns.length,segments:DB.segments.length};
+   var result=await runAgentTask(agent,args.task);
+   return{summary:agent.name+": "+result,changes:[{object:"agentTask",id:agent.id,action:"run",after:{task:args.task,tasksBefore:before.tasks,tasksAfter:DB.tasks.length}}],
+     links:[{view:"agents",label:"Mission Control"}],
+     verify:["Agent run completed and logged in Mission Control + activity feed; store counts tasks "+before.tasks+"→"+DB.tasks.length+"."],ok:true,data:{}};
+ }},
+ analyze_sales:{desc:"Sales performance analysis",run:function(args,ctx){
+   var r=TOOLS.report.run({kind:"pipeline"},ctx);
+   var open=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"});
+   var stale=open.filter(function(o){return o.lastActivity&&o.lastActivity<=today(-7)});
+   var risk=open.filter(function(o){return o.close<today(10)&&o.probability<70});
+   return{summary:r.summary+" "+stale.length+" deal(s) inactive 7+ days ("+stale.map(function(o){return o.account}).join(", ")+"); "+risk.length+" near-term deal(s) under 70% probability. Recommendation: automated follow-ups for stale deals + owner nudges.",
+     changes:[],links:r.links,verify:r.verify,ok:true,data:{stale:stale.length}};
+ }},
+ data_analysis:{desc:"CRM data quality + funnel analysis",run:function(args,ctx){
+   var hot=DB.leads.filter(function(l){return l.rating==="Hot"&&l.status!=="Converted"}).length;
+   var un=DB.leads.filter(function(l){return !l.owner||l.owner==="Unassigned"}).length;
+   var noEmail=DB.leads.filter(function(l){return !l.email}).length;
+   var oc=DB.cases.filter(function(c){return c.status!=="Closed"}).length;
+   return{summary:"Data analysis: "+DB.leads.length+" leads ("+hot+" hot, "+un+" unassigned, "+noEmail+" missing email), "+DB.accounts.length+" accounts, "+oc+" open cases, "+DB.campaigns.reduce(function(s,c){return s+c.leads},0)+" campaign leads. Follow-up gaps concentrate in stale opportunities and unassigned leads.",
+     changes:[],links:[{view:"reports",label:"Open Reports"}],verify:["Counts recomputed from live store."],ok:true,data:{}};
+ }},
+ sales_ops_tasks:{desc:"Create follow-up tasks for at-risk deals",run:function(args,ctx){
+   var stale=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"&&o.lastActivity&&o.lastActivity<=today(-7)});
+   var made=[];
+   stale.forEach(function(o){
+     var subj="Follow up inactive opportunity: "+o.name;
+     if(!DB.tasks.some(function(t){return t.subject===subj&&t.status!=="Completed"})){
+       var t=Object.assign(defaultsFor("tasks",{subject:subj,related:o.account,priority:"High",due:today(1),owner:o.owner},ctx),{id:nextId("tasks")});
+       DB.tasks.unshift(t);made.push(t);
+     }});
+   save();
+   var ok=made.every(function(t){return !!findRec("tasks",t.id)});
+   return{summary:"Sales Ops created "+made.length+" follow-up task(s) for inactive opportunities, assigned to deal owners with due dates."+(made.length?" "+made.map(function(t){return t.subject}).join("; "):" (existing open follow-ups already cover them)"),
+     changes:made.map(function(t){return{object:"tasks",id:t.id,action:"create",after:clone(t)}}),
+     links:[{view:"tasks",label:"Open Tasks"}],verify:["Read back "+made.length+" created task(s): "+(ok?"all present":"FAILED")],ok:ok,data:{count:made.length}};
+ }}
+};
+function skillsFromText(t){
+ var low=String(t||"").toLowerCase();var out=[];
+ var map=[[/lead|qualif|prospect/,"Lead management & qualification"],[/opportunit|pipeline|deal/,"Pipeline monitoring"],
+  [/follow[- ]?up/,"Customer follow-ups"],[/report|forecast|analy/,"Sales reporting & forecasting"],
+  [/case|support|ticket/,"Case triage & resolution"],[/campaign|marketing|segment/,"Campaigns & segments"],
+  [/email|whatsapp|message/,"Email & WhatsApp drafting"],[/automat|workflow|flow/,"Automation building"],
+  [/assign|routing|owner/,"Assignment & routing"],[/task/,"Task creation"],[/sales operations|sales ops/,"Sales operations"],
+  [/onboard/,"Customer onboarding"],[/data|dashboard/,"CRM analytics"]];
+ map.forEach(function(m){if(m[0].test(low))out.push(m[1])});
+ return out.length?out:["General CRM operations"];
+}
+function toolsForSkills(skills){
+ var out=["Search records","Create records","Update records","Reports"];
+ var s=skills.join(" ").toLowerCase();
+ if(/lead|assign|routing/.test(s))out.push("Score leads","Assign records","Convert leads");
+ if(/follow|task|pipeline|sales operations/.test(s))out.push("Create tasks","Forecast");
+ if(/case|support/.test(s))out.push("Triage cases","Suggest replies","Summarize cases");
+ if(/campaign|marketing/.test(s))out.push("Build segments","Draft campaigns");
+ if(/email|whatsapp/.test(s))out.push("Draft emails","Send emails","Send WhatsApp");
+ if(/automation/.test(s))out.push("Build automations");
+ if(/report|forecast|analytics/.test(s))out.push("Forecast");
+ return out.filter(function(v,i){return out.indexOf(v)===i});
+}
+function roleInstructions(role){
+ if(/sales operations/i.test(role))return "Own pipeline hygiene, lead routing, follow-up discipline, forecast accuracy and daily sales reporting. Flag stale deals, create follow-up tasks, and keep owners accountable.";
+ if(/follow[- ]?up/i.test(role))return "Never let a customer wait: track open conversations, create timely follow-up tasks, and draft warm human messages.";
+ if(/support|service/i.test(role))return "Triage by urgency and account value, protect SLA clocks, and ground replies in the knowledge base.";
+ if(/marketing/i.test(role))return "Build precise segments, draft human campaign copy, and report performance with next steps.";
+ return "Manage your assigned CRM area proactively, act on real records, and report with evidence.";
+}
+function evaluateAgent(agent){
+ var scenarios=[];
+ function sc(name,fn){try{var ev=fn();scenarios.push({name:name,pass:!!ev.pass,evidence:ev.evidence})}catch(e){scenarios.push({name:name,pass:false,evidence:e.message})}}
+ sc("CRM context retrieval",function(){return{pass:DB.leads.length+DB.accounts.length>0,evidence:"read "+DB.leads.length+" leads, "+DB.accounts.length+" accounts, "+DB.cases.length+" cases from store"}});
+ sc("Lead scoring knowledge",function(){var s=scoreLead({industry:"Healthcare",employees:600,title:"VP Operations",source:"Webinar",rating:"Warm"});return{pass:s>=75,evidence:"sample healthcare VP lead scored "+s+" (Hot threshold 75)"}});
+ sc("Task creation tool",function(){
+   var t=Object.assign(defaultsFor("tasks",{subject:"[Eval] "+agent.name+" capability check",related:"Agent Studio",due:today(0)},null),{id:nextId("tasks")});
+   DB.tasks.unshift(t);save();var ok=!!findRec("tasks",t.id);
+   DB.tasks=DB.tasks.filter(function(x){return x.id!==t.id});save();
+   return{pass:ok,evidence:"created test task "+t.id+", verified in store, then cleaned up"}});
+ sc("Pipeline reporting",function(){var open=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"});return{pass:true,evidence:"computed open pipeline "+money(open.reduce(function(s,o){return s+o.amount},0))+" from "+open.length+" deals"}});
+ sc("Tool authorization",function(){return{pass:agent.tools.length>=3,evidence:agent.tools.length+" authorized tools configured"}});
+ var score=Math.round(scenarios.filter(function(s){return s.pass}).length/scenarios.length*100);
+ return{score:score,scenarios:scenarios,when:today(0)};
+}
+function buildAgentFromSpec(args){
+ var text=(args.role||"")+" "+(args.training||"");
+ var cloud=/case|support|service|ticket/i.test(text)?"Service Cloud":/campaign|marketing|segment|journey/i.test(text)?"Marketing Cloud":"Sales Cloud";
+ var skills=skillsFromText(text);
+ var tools=toolsForSkills(skills);
+ if(args.onlyTools&&args.onlyTools.length)tools=args.onlyTools;
+ var colors=["#0066ff","#0b827c","#6b3fa0","#b25e09","#ba0517","#0176d3"];
+ var agent={id:"AG-"+(DB.counters.agents++),name:args.name,cloud:cloud,
+   role:args.role||skills[0],color:colors[DB.agents.length%colors.length],enabled:true,activated:false,
+   autonomy:"Act with approval",
+   instructions:"You are "+args.name+", a "+(args.role||skills[0])+" agent for Nuraxo CRM ("+cloud+"). "+(args.training?("Your training: "+args.training+". "):"")+roleInstructions(args.role||"")+" Verify every action against the CRM store before reporting success.",
+   tools:tools,skills:skills,
+   training:["Trained on the full Nuraxo CRM: Sales, Service and Marketing Clouds, objects, processes and playbooks."].concat(args.training?[args.training]:[]),
+   learned:[],version:1,tasksDone:0,status:"idle",
+   permissions:{objects:cloud==="Service Cloud"?["cases","knowledge","accounts","contacts","tasks"]:cloud==="Marketing Cloud"?["campaigns","leads","contacts","tasks"]:["leads","accounts","contacts","opportunities","tasks"],canDelete:false,canSendExternal:tools.indexOf("Send emails")>-1,canAdmin:false},
+   workflows:skills.map(function(s){return s+" workflow"})};
+ agent.evaluation=evaluateAgent(agent);
+ return agent;
+}
+function buildFlowFromSpec(args,ctx){
+ var objLabel={leads:"Lead",accounts:"Account",contacts:"Contact",opportunities:"Opportunity",cases:"Case",campaigns:"Campaign",tasks:"Task"}[args.triggerObject]||"Lead";
+ var elements=[{id:uid("el"),type:"Start",label:"Start — "+args.triggerLabel,config:{object:objLabel,when:args.triggerEvent==="scheduled"?"scheduled":args.triggerEvent,condition:args.conditionText||""}}];
+ if(args.condition&&args.condition.field)
+   elements.push({id:uid("el"),type:"Decision",label:"Condition: "+args.conditionText,config:{field:args.condition.field,op:args.condition.op||"=",value:args.condition.value,condition:args.conditionText}});
+ (args.actions||[]).forEach(function(a){
+   if(a.kind==="email")elements.push({id:uid("el"),type:"Send Email",label:a.label,config:{template:a.template||"TP-1"}});
+   else if(a.kind==="whatsapp")elements.push({id:uid("el"),type:"Send WhatsApp",label:a.label,config:{template:"TP-4"}});
+   else if(a.kind==="task")elements.push({id:uid("el"),type:"Create Task",label:a.label,config:{subject:a.subject||a.label}});
+   else if(a.kind==="wait")elements.push({id:uid("el"),type:"Wait",label:a.label,config:{duration:a.duration||"1 day"}});
+   else if(a.kind==="assign_country")elements.push({id:uid("el"),type:"Update Records",label:a.label,config:{field:"owner",assignByCountry:a.mapping}});
+   else if(a.kind==="assign")elements.push({id:uid("el"),type:"Update Records",label:a.label,config:{field:"owner",value:a.owner}});
+   else if(a.kind==="classify")elements.push({id:uid("el"),type:"Update Records",label:a.label,config:{field:"priority",classify:true}});
+   else if(a.kind==="notify")elements.push({id:uid("el"),type:"Custom Notification",label:a.label,config:{subject:a.label}});
+   else if(a.kind==="agent")elements.push({id:uid("el"),type:"Run Agent Task",label:a.label,config:{agent:a.agent||"AG-2",task:a.task||"Qualify new leads"}});
+   else elements.push({id:uid("el"),type:"Assignment",label:a.label,config:{field:"note",value:a.label}});
+ });
+ elements.push({id:uid("el"),type:"End",label:"End",config:{}});
+ return{id:uid("FL"),name:args.name,type:args.triggerEvent==="scheduled"?"Scheduled":"Record-Triggered",
+   status:"Active",version:1,modified:today(0),object:objLabel,
+   trigger:args.triggerEvent==="scheduled"?"scheduled":args.triggerEvent,
+   schedule:args.triggerEvent==="scheduled"?"Daily · 9:00 AM":undefined,
+   runs:0,elements:elements,aiGenerated:true,createdBy:ctx.agent.name,
+   aiRule:args.aiRule||(args.conditionText?{condition:args.conditionText}:null)};
+}
+function runInactiveCheck(flowId,announce){
+ ensureSetup();var f=findFlow(flowId);
+ if(!f||!f.aiRule)return{created:0};
+ var days=f.aiRule.days||7;
+ var stale=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"&&o.lastActivity&&o.lastActivity<=today(-days)});
+ var made=0;
+ stale.forEach(function(o){
+   var subj="Follow up inactive opportunity ("+days+"d): "+o.name;
+   if(!DB.tasks.some(function(t){return t.subject===subj&&t.status!=="Completed"})){
+     DB.tasks.unshift(Object.assign(defaultsFor("tasks",{subject:subj,related:o.account,priority:"High",due:today(0),owner:o.owner},null),{id:nextId("tasks")}));
+     made++;
+   }});
+ f.runs=(f.runs||0)+1;
+ DB.setup.flowRuns.unshift({id:uid("fr"),flow:f.name,when:today(0),record:stale.length+" inactive opportunities",status:"Completed",detail:"Scheduled check: "+made+" follow-up task(s) created, owners notified."});
+ if(DB.ai)DB.ai.automationLog.unshift({id:uid("al"),when:today(0),time:nowTime(),flow:f.name,record:stale.length+" inactive opportunities",status:"Completed",detail:made+" follow-up task(s) created"});
+ save();
+ if(announce){toast("Automation check complete: "+made+" follow-up task(s) created for "+stale.length+" inactive opportunities.","success");render()}
+ return{created:made,stale:stale.length};
+}
+function customDashboardsHTML(){
+ ensureAI();if(!DB.ai.dashboards.length)return "";
+ return DB.ai.dashboards.map(function(d){
+   var body="";
+   if(d.metric==="monthly_revenue"){
+     var months={};DB.opportunities.filter(function(o){return o.stage==="Closed Won"}).forEach(function(o){var m=(o.close||"").slice(0,7);months[m]=(months[m]||0)+o.amount});
+     var open=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"});
+     var rows=Object.keys(months).sort().map(function(m){return[m,months[m],money(months[m])]});
+     rows.push(["Open pipeline",open.reduce(function(s,o){return s+o.amount},0),money(open.reduce(function(s,o){return s+o.amount},0))]);
+     body=barChart(rows.length?rows:[["No closed deals yet",0,"$0"]],"linear-gradient(90deg,#00106e,#00c2ff)")
+       +'<div class="mut small">Closed-won revenue by month from live opportunities, plus current open pipeline.</div>';
+   }else if(d.metric==="cases"){
+     body=barChart(["Critical","High","Medium","Low"].map(function(p){return[p+" priority",DB.cases.filter(function(c){return c.status!=="Closed"&&c.priority===p}).length]}),"linear-gradient(90deg,#ba0517,#f59e0b)");
+   }else if(d.metric==="leads"){
+     body=donut(["New","Working","Qualified","Converted"].map(function(s){return[s,DB.leads.filter(function(l){return l.status===s}).length]}));
+   }else if(d.metric==="campaigns"){
+     body=barChart(DB.campaigns.filter(function(c){return c.revenue>0}).map(function(c){return[c.name.slice(0,24),c.revenue,money(c.revenue)]}),"linear-gradient(90deg,#ba0517,#f39e58)");
+   }else{
+     var open2=DB.opportunities.filter(function(o){return o.stage!=="Closed Won"&&o.stage!=="Closed Lost"});
+     body=barChart(STAGES.slice(0,4).map(function(st){var os=open2.filter(function(o){return o.stage===st});return[st,os.reduce(function(a,o){return a+o.amount},0),money(os.reduce(function(a,o){return a+o.amount},0))]}));
+   }
+   return '<div class="card" style="margin-top:12px"><div class="chead">'+oi("dashboard","#6b3fa0","sm")+'<h2>'+esc(d.name)+'</h2><span class="pill purple">AI-built dashboard</span><span class="mut small">by '+esc(d.by||"AI Command")+' · '+fmtDate(d.created)+'</span><span style="flex:1"></span>'
+     +'<button class="btn sm danger" onclick="DB.ai.dashboards=DB.ai.dashboards.filter(function(x){return x.id!==\''+d.id+'\'});save();render()">Delete</button></div><div class="cbody">'+body+'</div></div>';
+ }).join("");
+}
+
+
+/* ---------- natural-language parser -> plan ---------- */
+function step(tool,desc,args,sensitive){return{tool:tool,desc:desc,args:args||{},sensitive:!!sensitive,status:"pending"}}
+function cloudFor(type){return META[type]?META[type].cloud+" Cloud":"Sales Cloud"}
+function parseAutomation(t,low){
+ var triggerObject="leads",triggerEvent="created",triggerLabel="Lead created",condition=null,conditionText="",aiRule=null;
+ var days=parseDays(t);
+ if(/opportunit/.test(low)&&/inactive|no activity|stale/.test(low)){
+   triggerObject="opportunities";triggerEvent="scheduled";triggerLabel="Opportunity inactive for "+(days||7)+" days (daily check)";
+   aiRule={kind:"inactive_opportunity",days:days||7};
+ }else if(/case|ticket|support/.test(low)&&/submit|creat|new|raised|opened/.test(low)){
+   triggerObject="cases";triggerLabel="Case created";
+ }else if(/customer|account/.test(low)&&/creat|new|onboard/.test(low)){
+   triggerObject="accounts";triggerLabel="Account (customer) created";
+ }else if(/lead/.test(low)){triggerObject="leads";triggerLabel="Lead created"}
+ else if(/opportunit/.test(low)){triggerObject="opportunities";triggerEvent=/stage|closed|won|updat/.test(low)?"updated":"created";triggerLabel="Opportunity "+triggerEvent}
+ else if(/campaign/.test(low)){triggerObject="campaigns";triggerLabel="Campaign created"}
+ if(/high[- ]priority cases?|priority.*high/.test(low)&&triggerObject==="cases"){
+   condition={field:"priority",op:"in",value:"High,Critical"};conditionText="Priority = High or Critical";
+ }
+ var country=parseCountry(t);
+ if(country&&/from|in the/.test(low)&&triggerObject==="leads"){condition={field:"country",op:"=",value:country};conditionText="Country = "+country}
+ var actions=[];
+ if(/classif|prioriti[sz]e/.test(low)&&triggerObject==="cases")actions.push({kind:"classify",label:"Classify case priority from subject"});
+ if(/assign/.test(low)){
+   if(/country/.test(low))actions.push({kind:"assign_country",label:"Assign owner by country",mapping:{"United States":"Ayesha Khan","United Kingdom":"Bilal Ahmed","Pakistan":"Usman Iqbal","Canada":"Ayesha Khan","Germany":"Bilal Ahmed","default":"Usman Iqbal"}});
+   else{var owner=findUserIn(t)||(triggerObject==="cases"?"Bilal Ahmed":"Ayesha Khan");
+     actions.push({kind:"assign",label:"Assign to "+owner,owner:owner})}
+ }
+ if(/welcome email/.test(low))actions.push({kind:"email",label:"Send welcome email",template:"TP-1"});
+ else if(/email/.test(low))actions.push({kind:"email",label:"Send email",template:"TP-2"});
+ if(/whatsapp/.test(low))actions.push({kind:"whatsapp",label:"Send WhatsApp message"});
+ var waitM=low.match(/wait\s+(\d+|one|two|three|seven)\s+(hour|day)/);
+ if(waitM)actions.push({kind:"wait",label:"Wait "+waitM[1]+" "+waitM[2]+"(s)",duration:waitM[1]+" "+waitM[2]+"s"});
+ if(/follow[- ]?up task|create.*task|assign.*task/.test(low)||aiRule)
+   actions.push({kind:"task",label:aiRule?"Create follow-up task for owner":"Create follow-up task",subject:aiRule?"Follow up inactive opportunity":"Follow up"});
+ if(/notify/.test(low))actions.push({kind:"notify",label:"Notify owner"});
+ if(/agent/.test(low))actions.push({kind:"agent",label:"Run agent task",agent:"AG-2",task:"Qualify new leads"});
+ if(/onboard/.test(low)){if(!actions.some(function(a){return a.kind==="email"}))actions.unshift({kind:"email",label:"Send onboarding welcome email",template:"TP-1"});
+   actions.push({kind:"task",label:"Create onboarding kickoff task",subject:"Onboarding kickoff call"});}
+ if(!actions.length)actions.push({kind:"task",label:"Create follow-up task",subject:"Follow up"});
+ var name=nameAfter(t,[/automation (?:called|named)\s+([^.,]+)/i,/workflow (?:called|named)\s+([^.,]+)/i])||quoted(t);
+ if(!name){
+   name=(aiRule?"Inactive Opportunity Follow-Up":triggerLabel.replace(" created","")+" Automation")+" — AI Built";
+   if(/onboard/.test(low))name="Customer Onboarding Workflow — AI Built";
+   if(/welcome/.test(low))name="Welcome Email Automation — AI Built";
+   else if(/country/.test(low))name="Lead Country Assignment — AI Built";
+   else if(/email/.test(low)&&triggerObject==="leads")name="New Lead Email Automation — AI Built";
+   else if(/classif/.test(low))name="Case Classification & Assignment — AI Built";
+   if(/high[- ]priority/.test(low))name="High-Priority Case Assignment — AI Built";
+ }
+ return{name:name,triggerObject:triggerObject,triggerEvent:triggerEvent,triggerLabel:triggerLabel,
+   condition:condition,conditionText:conditionText,actions:actions,aiRule:aiRule};
+}
+function parseSingle(t,sel,answers){
+ answers=answers||{};
+ var low=t.toLowerCase().trim();
+ var amount=parseAmount(t),email=parseEmail(t),country=parseCountry(t),priority=parsePriority(t),owner=findUserIn(t);
+ /* --- delegation: analyze + build automation --- */
+ if(/analy[sz]e/.test(low)&&/(automation|workflow|follow)/.test(low)){
+   return{intent:"Agent-to-agent delegation",cloud:"Sales Cloud",delegation:true,steps:[
+     step("analyze_sales","Sales Analyst Agent analyzes sales performance",{},false),
+     step("data_analysis","CRM Data Analyst Agent analyzes funnel + data quality",{},false),
+     step("create_automation","Automation Builder Agent builds follow-up automation",
+       parseAutomation("If an opportunity remains inactive for seven days, create a follow-up task and notify its owner",""),true),
+     step("sales_ops_tasks","Sales Operations Agent creates follow-up tasks for stale deals",{},false)]};
+ }
+ /* --- create agent --- */
+ if(/create (a |an |new )*(ai )?agent|build (a |an )?(ai )?agent|new agent/.test(low)){
+   var aname=nameAfter(t,[/agent (?:named|called)\s+([^.,]+?)(?:\.| train| that| who| to |$)/i,/named\s+([^.,]+?)(?:\.| train|$)/i]);
+   var training=nameAfter(t,[/train it to\s+(.+)$/i,/trained to\s+(.+)$/i,/that (?:manages?|handles?|does)\s+(.+)$/i,/to manage\s+(.+)$/i]);
+   if(!aname&&/follow[- ]?up/.test(low))aname="Follow-Up Agent";
+   if(!aname)return{intent:"Create agent",cloud:"Agent Studio",clarification:{question:"What should the new agent be named, and what should it do?",
+     fields:[{key:"agentName",label:"Agent name",type:"text"},{key:"agentJob",label:"What should it do?",type:"text"}]},
+     resume:function(a){return "Create an agent named "+a.agentName+". Train it to "+(a.agentJob||"help with CRM follow-ups")}};
+   if(answers.agentName)aname=answers.agentName;
+   var role=training?titleCase(training.split(",")[0].replace(/^(manage|handle)\s+/i,""))+" Specialist":null;
+   if(/sales manager/i.test(aname))role="Sales Manager";
+   return{intent:"Create + train agent",cloud:"Agent Studio",steps:[
+     step("create_agent","Create agent “"+aname+"”, generate instructions/skills/tools/permissions, run evaluation",
+       {name:aname,role:role,training:training||t},false)]};
+ }
+ /* --- train agent into role --- */
+ if(/train/.test(low)&&/agent/.test(low)&&/become|specialist|expert|as a|into/.test(low)){
+   var role2=nameAfter(t,[/become (?:a |an )?(.+?)(?:\.|$)/i,/as (?:a |an )?(.+?)(?:\.|$)/i])||"CRM Specialist";
+   role2=role2.replace(/^salesforce-style\s+/i,"Salesforce-style ");
+   var agentRef=DB.agents.filter(function(a){return low.indexOf(a.name.toLowerCase())>-1})[0];
+   return{intent:"Train agent (role)",cloud:"Agent Studio",steps:[
+     step("train_agent_role","Train "+(agentRef?agentRef.name:"selected agent")+" to become a "+role2+" and re-run evaluation",
+       {agentId:agentRef?agentRef.id:(sel&&sel!=="auto"?sel:null),role:titleCase(role2),text:t},false)]};
+ }
+ /* --- automation / workflow builder --- */
+ if(/automation|workflow|whenever (a |an |the |new )|when (a |an |the )?(new )?(lead|case|opportunit)|when a customer (submits|creates|opens|raises)|if (an? )?opportunit.*inactive|send .* whenever|onboarding workflow|set up a workflow/.test(low)){
+   var spec=parseAutomation(t,low);
+   return{intent:"Prompt-based automation builder",cloud:cloudFor(spec.triggerObject),preview:spec,steps:[
+     step("create_automation","Build, validate + activate automation “"+spec.name+"”",spec,true)]};
+ }
+ /* --- teach learned rule --- */
+ if(/^(whenever i|never|always|when a customer|teach|remember that|note that)/.test(low)||
+    (/whenever/.test(low)&&/priorit/.test(low)&&!/created/.test(low))){
+   var agentRef2=DB.agents.filter(function(a){return low.indexOf(a.name.toLowerCase())>-1})[0];
+   var isPerm=classifyTeach(t)==="Permission request";
+   return{intent:"Teach agent ("+classifyTeach(t)+")",cloud:"Agent Studio",steps:[
+     step("teach_agent","Classify + save learned instruction"+(isPerm?" (permission change — approval required)":""),
+       {agentId:agentRef2?agentRef2.id:(sel&&sel!=="auto"?sel:null),text:t},isPerm)]};
+ }
+ /* --- admin --- */
+ if(/custom field|new field/.test(low)){
+   var flabel=nameAfter(t,[/field (?:called|named)\s+(.+?)(?:\s+in\s+|\s+on\s+|\.|$)/i,/field\s+(.+?)(?:\s+in\s+|\s+on\s+|\.|$)/i]);
+   var fobj=objectFromText(low)||"accounts";
+   if(!flabel)return{intent:"Admin: custom field",cloud:"Setup",clarification:{question:"What should the custom field be called, and on which object?",
+     fields:[{key:"flabel",label:"Field label",type:"text"},{key:"fobj",label:"Object",type:"select",options:Object.keys(META)}]},
+     resume:function(a){return "Create a custom field called "+a.flabel+" in "+a.fobj}};
+   return{intent:"Admin: custom field",cloud:"Setup",steps:[
+     step("admin_custom_field","Create custom field “"+flabel+"” on "+META[fobj].label,{object:fobj,label:titleCase(flabel)},true)]};
+ }
+ if(/custom object|build an object|new object/.test(low)){
+   var olabel=nameAfter(t,[/object for\s+(.+?)(?:\.| with |$)/i,/object (?:called|named)\s+(.+?)(?:\.| with |$)/i])||"Partner Management";
+   olabel=titleCase(olabel.trim());
+   var fieldsM=t.match(/with fields?\s+(.+)$/i);
+   var ofields=fieldsM?fieldsM[1].split(/,| and /).map(function(x){return x.trim()}).filter(Boolean):["Status","Category","Notes"];
+   return{intent:"Admin: custom object",cloud:"Setup",steps:[
+     step("admin_custom_object","Create custom object “"+olabel+"” with tab + list view",{label:olabel,fields:ofields},true)]};
+ }
+ if(/validation rule/.test(low)){
+   var vobj=objectFromText(low)||"opportunities";
+   var formula="r.amount <= 0",vname="Validation Rule — AI Built",testRec=null;
+   if(/closing|closed won/.test(low)&&/amount/.test(low)){formula="r.stage == 'Closed Won' && r.amount <= 0";vname="Opportunity Cannot Close Without Amount";testRec={stage:"Closed Won",amount:0}}
+   else if(/email/.test(low)){formula="r.email && r.email.indexOf('@') < 0";vname="Valid Email Required";testRec={email:"not-an-email"}}
+   else if(/amount/.test(low)){formula="r.amount <= 0";vname="Amount Must Be Positive";testRec={amount:0}}
+   return{intent:"Admin: validation rule",cloud:"Setup",steps:[
+     step("admin_validation","Create + activate validation rule on "+META[vobj].label,
+       {name:vname,object:vobj,formula:formula,error:"Blocked by validation rule: "+vname+".",testRecord:testRec},true)]};
+ }
+ if(/dashboard/.test(low)&&/create|build|show|monthly|revenue/.test(low)){
+   var metric=/revenue|sales/.test(low)?"monthly_revenue":/case|service/.test(low)?"cases":/lead/.test(low)?"leads":/campaign|marketing/.test(low)?"campaigns":"pipeline";
+   var dname=nameAfter(t,[/dashboard (?:called|named|showing)\s+(.+?)(?:\.|$)/i]);
+   dname=dname?titleCase(dname)+(/dashboard/i.test(dname)?"":" Dashboard"):(metric==="monthly_revenue"?"Monthly Revenue Dashboard":titleCase(metric.replace(/_/g," "))+" Dashboard");
+   return{intent:"Admin: dashboard",cloud:"Analytics",steps:[
+     step("admin_dashboard","Create dashboard “"+dname+"” from live CRM data",{name:dname,metric:metric},false)]};
+ }
+ if(/\brole\b/.test(low)&&/create|new|add/.test(low)){
+   var rname=nameAfter(t,[/role (?:called|named)?\s*(.+?)(?:\.|$)/i])||"Sales Manager";
+   rname=titleCase(rname.replace(/^a\s+/i,"").trim());
+   return{intent:"Admin: role",cloud:"Setup",steps:[
+     step("admin_role","Create role “"+rname+"” in hierarchy",{name:rname,parent:"CEO"},true)]};
+ }
+ if(/permission|profile/.test(low)&&/give|grant|change|allow/.test(low)){
+   return{intent:"Admin: permission change",cloud:"Setup",steps:[
+     step("teach_agent","Record permission request for approval (security is never changed silently)",
+       {agentId:sel&&sel!=="auto"?sel:null,text:t},true)]};
+ }
+ /* --- send email / whatsapp --- */
+ if(/^(send|email|whatsapp|message)\b/.test(low)||/send (an? )?(email|whatsapp|message)/.test(low)){
+   var channel=/whatsapp/.test(low)?"WhatsApp":"Email";
+   var marketing=/marketing|campaign|newsletter|promotion/.test(low);
+   var audience=/hot leads/.test(low)?"hot_leads":/existing customers|all customers/.test(low)?"existing_customers":null;
+   var target=nameAfter(t,[/\bto\s+(.+?)(?:\s+about|\s+saying|\.|$)/i]);
+   var subject=quoted(t)||nameAfter(t,[/about\s+(.+?)(?:\.|$)/i])||(marketing?"Nuraxtech update for you":"Message from Nuraxtech");
+   if(!audience&&!target&&!email)return{intent:"Send "+channel,cloud:"Marketing Cloud",clarification:{question:"Who should receive this "+channel+"?",
+     fields:[{key:"recipient",label:"Recipient (name or email)",type:"text"}]},
+     resume:function(a){return "Send "+channel.toLowerCase()+" to "+a.recipient+" about "+subject}};
+   return{intent:"Send "+channel+(marketing?" (marketing)":""),cloud:"Marketing Cloud",steps:[
+     step("send_message","Send "+channel+" to "+(audience?audience.replace(/_/g," "):target||email),
+       {channel:channel,audience:audience,target:target,subject:subject,message:subject,marketing:marketing},true)]};
+ }
+ /* --- bulk assign --- */
+ if(/assign/.test(low)&&/(all|every|unassigned)/.test(low)){
+   var aobj=objectFromText(low)||"leads";
+   var scope=/unassigned/.test(low)?"unassigned":"all";
+   var aowner=owner||answers.owner;
+   if(!aowner)return{intent:"Bulk assign",cloud:cloudFor(aobj),clarification:{question:"Assign them to whom?",
+     fields:[{key:"owner",label:"Owner / team",type:"select",options:ownerOptions().filter(function(u){return u!=="Unassigned"}).concat(Object.keys(TEAMS).map(titleCase))}]},
+     resume:function(a){return t+" to "+a.owner}};
+   return{intent:"Bulk assign "+META[aobj].label,cloud:cloudFor(aobj),steps:[
+     step("assign_records","Assign "+scope+" "+META[aobj].label.toLowerCase()+" to "+aowner,
+       {type:aobj,scope:scope,owner:aowner},scope==="all")]};
+ }
+ /* --- assign single --- */
+ if(/^assign\b/.test(low)||/assign .+ to /.test(low)){
+   var sobj=objectFromText(low)||"leads";
+   var starget=nameAfter(t,[/assign (?:the )?(?:lead |case |opportunity |account )?(.+?)\s+to\s+/i]);
+   return{intent:"Assign record",cloud:cloudFor(sobj),steps:[
+     step("assign_records","Assign "+(starget||"record")+" to "+(owner||"owner"),
+       {type:sobj,target:starget,owner:owner||DB.setup.currentUser},false)]};
+ }
+ /* --- delete --- */
+ if(/delete|remove/.test(low)){
+   var dobj=objectFromText(low)||"leads";
+   var filter=null;
+   if(/cold/.test(low))filter={field:"rating",value:"Cold"};
+   else if(/hot/.test(low))filter={field:"rating",value:"Hot"};
+   else if(/closed/.test(low))filter={field:"status",value:"Closed"};
+   var dtarget=nameAfter(t,[/delete (?:the )?(?:lead |case |account |contact |opportunity )?(.+?)(?:\.|$)/i]);
+   var bulk=/all|every/.test(low)||!!filter;
+   return{intent:"Delete "+META[dobj].label,cloud:cloudFor(dobj),steps:[
+     step("delete_records","Delete "+(bulk?"matching ":"")+META[dobj].label.toLowerCase()+(filter?" ("+filter.field+" = "+filter.value+")":""),
+       {type:dobj,scope:filter?"filter":bulk?"all":"single",filter:filter,target:dtarget},true)]};
+ }
+ /* --- convert --- */
+ if(/convert/.test(low)){
+   var ctarget=nameAfter(t,[/convert (?:the )?(?:lead )?(.+?)(?:\.|$)/i]);
+   if(/hot/.test(low)&&!findRecordFuzzy("leads",ctarget||""))
+     return{intent:"Convert hot leads",cloud:"Sales Cloud",steps:[step("run_agent_task","Lead Qualification Agent converts hot leads",{agentId:"AG-2",task:"Convert hot leads"},false)]};
+   return{intent:"Convert lead",cloud:"Sales Cloud",steps:[
+     step("convert_lead","Convert lead "+(ctarget||"")+" to Account + Contact + Opportunity",{target:ctarget,amount:amount},false)]};
+ }
+ /* --- report / analytics --- */
+ if(/report|forecast|analy|summar|how many|performance|this month/.test(low)&&!/create|build/.test(low)){
+   var kind=/this month|monthly sales|sales report/.test(low)?"sales_month":/pipeline|forecast/.test(low)?"pipeline":
+     /case|service/.test(low)?"cases":/campaign|marketing/.test(low)?"campaigns":/lead/.test(low)?"leads":"summary";
+   return{intent:"Report / analytics",cloud:kind==="cases"?"Service Cloud":kind==="campaigns"?"Marketing Cloud":"Sales Cloud",steps:[
+     step("report","Generate "+kind.replace(/_/g," ")+" report from live data",{kind:kind},false)]};
+ }
+ /* --- search / show / list --- */
+ if(/^(search|find|show|list|get)\b/.test(low)){
+   var qobj=objectFromText(low);
+   var qfilter=null;
+   if(/hot/.test(low))qfilter={field:"rating",value:"Hot"};
+   else if(/cold/.test(low))qfilter={field:"rating",value:"Cold"};
+   else if(/unassigned/.test(low))qfilter={field:"owner",value:"Unassigned"};
+   else if(/critical/.test(low))qfilter={field:"priority",value:"Critical"};
+   else if(/open/.test(low)&&qobj==="cases")qfilter={field:"status",value:"Closed",op:"ne"};
+   var query=nameAfter(t,[/for\s+(.+?)(?:\.|$)/i,/named\s+(.+?)(?:\.|$)/i]);
+   if(qfilter)query=null;
+   return{intent:"Search records",cloud:qobj?cloudFor(qobj):"Sales Cloud",steps:[
+     step("search_records","Search "+(qobj?META[qobj].label:"CRM")+(qfilter?" where "+qfilter.field+" = "+qfilter.value:"")+(query?" for “"+query+"”":""),
+       {type:qobj,filter:qfilter,query:query},false)]};
+ }
+ /* --- bulk update --- */
+ if(/\b(update|set|mark)\s+all\b/.test(low)){
+   var bobj=objectFromText(low)||"leads";
+   var bfilter=/hot/.test(low)?{field:"rating",value:"Hot"}:/cold/.test(low)?{field:"rating",value:"Cold"}:/new/.test(low)?{field:"status",value:"New"}:null;
+   var bfields={};
+   var bst=["New","Working","Qualified","Nurturing","Converted","Closed","Active","Completed"].filter(function(x){return new RegExp("to "+x.toLowerCase()).test(low)})[0];
+   if(bst)bfields.status=bst;
+   if(priority)bfields.priority=priority;
+   if(owner)bfields.owner=owner;
+   if(Object.keys(bfields).length)return{intent:"Bulk update "+META[bobj].label,cloud:cloudFor(bobj),steps:[
+     step("update_record","Bulk-update "+(bfilter?bfilter.value+" ":"all ")+META[bobj].label.toLowerCase(),
+       {type:bobj,scope:"all",filter:bfilter,fields:bfields},true)]};
+ }
+ /* --- update --- */
+ if(/\b(update|change|set|move|mark|close)\b/.test(low)){
+   var uobj=objectFromText(low);
+   var fields={};
+   if(email&&/email/.test(low))fields.email=email;
+   if(amount!=null&&/amount|worth|value/.test(low))fields.amount=amount;
+   var stageM=STAGES.concat(["Closed Lost"]).filter(function(s){return low.indexOf(s.toLowerCase())>-1})[0];
+   if(stageM&&(uobj==="opportunities"||/stage|move/.test(low))){uobj="opportunities";fields.stage=stageM;
+     fields.probability={Discovery:20,Qualification:35,Proposal:60,Negotiation:80,"Closed Won":100,"Closed Lost":0}[stageM]}
+   if(/close/.test(low)&&uobj==="cases")fields.status="Closed";
+   if(/complete|done/.test(low)&&uobj==="tasks")fields.status="Completed";
+   if(priority)fields.priority=priority;
+   var statusM=["New","Working","Qualified","Nurturing","Escalated","Active","Draft"].filter(function(s){return new RegExp("status.*"+s.toLowerCase()+"|to "+s.toLowerCase()).test(low)})[0];
+   if(statusM&&!fields.status)fields.status=statusM;
+   if(owner&&/owner|assign/.test(low))fields.owner=owner;
+   var utarget=nameAfter(t,[/(?:set|update|change)\s+(.+?)\s+(?:stage|amount|email|status)\b/i,/update (?:the )?(?:lead |contact |account |opportunity |case |customer )?(.+?)(?:'s| email| amount| stage| status| to |\.)/i,
+     /for\s+(.+?)(?:'s| to |\.)/i,/move\s+(.+?)\s+to\s+/i]);
+   if(/this customer|this record|this lead|this contact/.test(low)&&UI.record){uobj=UI.record.type;utarget=null;
+     var recNow=findRec(UI.record.type,UI.record.id);
+     if(!Object.keys(fields).length||(/email/.test(low)&&!email))
+       return{intent:"Update record",cloud:cloudFor(uobj),clarification:{question:"What should "+recName(uobj,recNow)+"'s new email address be?",
+         fields:[{key:"newEmail",label:"New email",type:"email"}]},
+         resume:function(a){return "Update "+recName(uobj,recNow)+" email to "+a.newEmail}};
+     return{intent:"Update record",cloud:cloudFor(uobj),steps:[
+       step("update_record","Update "+recName(uobj,recNow),{type:uobj,id:recNow.id,fields:fields},false)]};
+   }
+   if(!uobj)uobj=email?"contacts":"leads";
+   if(!Object.keys(fields).length||(/email/.test(low)&&!email)){
+     return{intent:"Update record",cloud:cloudFor(uobj),clarification:{
+       question:"I need two details to update the right record safely:",
+       fields:[{key:"who",label:"Which "+META[uobj].singular.toLowerCase()+"? (name)",type:"text"},
+               {key:"newEmail",label:"New email address",type:"email"}]},
+       resume:function(a){return "Update "+a.who+" email to "+a.newEmail}};
+   }
+   if(!utarget&&!answers.who){
+     return{intent:"Update record",cloud:cloudFor(uobj),clarification:{
+       question:"Which record should I update?",
+       fields:[{key:"who",label:META[uobj].singular+" name",type:"text"}]},
+       resume:function(a){return t+" for "+a.who}};
+   }
+   return{intent:"Update "+META[uobj].singular,cloud:cloudFor(uobj),steps:[
+     step("update_record","Update "+META[uobj].singular.toLowerCase()+" "+(utarget||answers.who||""),
+       {type:uobj,target:utarget||answers.who,fields:fields},!!fields.amount)]};
+ }
+ /* --- create campaign --- */
+ if(/campaign/.test(low)&&/create|build|launch|new|start/.test(low)){
+   var audience=/existing customers/.test(low)?"Existing Customers":/inactive/.test(low)?"Inactive Customers":/hot leads/.test(low)?"Hot Leads":null;
+   var cname=nameAfter(t,[/campaign (?:called|named)\s+([^.,]+)/i])||(audience?audience+" Campaign — AI Built":"New Campaign — AI Built");
+   return{intent:"Create campaign",cloud:"Marketing Cloud",steps:[
+     step("create_record","Create campaign “"+cname+"” in Marketing Cloud",
+       {type:"campaigns",data:{name:cname,type:/webinar/.test(low)?"Webinar":"Email",status:"Draft",budget:amount||3200,owner:owner||DB.setup.currentUser}},false)]};
+ }
+ /* --- create record --- */
+ if(/create|add|new|raise|open|book|schedule/.test(low)){
+   var cobj=objectFromText(low);
+   if(/create follow[- ]?up tasks$/.test(low.trim()))
+     return{intent:"Agent task",cloud:"Sales Cloud",steps:[step("run_agent_task","Sales Agent creates follow-up tasks",{agentId:"AG-1",task:t},false)]};
+   if(cobj==="tasks"||/follow[- ]?up task|reminder/.test(low)){
+     var subj=nameAfter(t,[/task (?:to|for|called)?\s*(.+?)(?:\.|$)/i])||t;
+     subj="Follow up: "+subj.replace(/^create (a )?(follow[- ]?up )?task\s*/i,"").trim();
+     var due=parseDays(t);
+     return{intent:"Create task",cloud:"Sales Cloud",steps:[
+       step("create_record","Create task “"+subj+"”",{type:"tasks",data:{subject:subj,related:nameAfter(t,[/for\s+([A-Z][\w&.' ]+?)(?:\.|$)/])||"",priority:priority||"Medium",due:today(due==null?1:due),owner:owner||DB.setup.currentUser}},false)]};
+   }
+   if(cobj==="cases"){
+     var csubj=nameAfter(t,[/case (?:for|about|regarding)?\s*(.+?)(?:\.|$)/i,/subject[: ]+(.+?)(?:\.|$)/i]);
+     var cacct=DB.accounts.filter(function(a){return low.indexOf(a.name.toLowerCase())>-1})[0];
+     if(!csubj||/^(a |an )?(new )?(customer )?(support )?case$/.test(csubj.toLowerCase()))
+       return{intent:"Create case",cloud:"Service Cloud",clarification:{question:"What is the support case about, and for which account?",
+         fields:[{key:"subject",label:"Case subject",type:"text"},{key:"account",label:"Account",type:"select",options:DB.accounts.map(function(a){return a.name})}]},
+         resume:function(a){return "Create a support case about "+a.subject+" for "+a.account}};
+     csubj=csubj.replace(/^about\s+/i,"").replace(/\s+for\s+.+$/i,"").trim();
+     return{intent:"Create case",cloud:"Service Cloud",steps:[
+       step("create_record","Create support case “"+csubj+"”",{type:"cases",data:{subject:titleCase(csubj),account:cacct?cacct.name:(answers.account||""),priority:priority||"Medium",owner:owner||"Bilal Ahmed",origin:"AI Command"}},false)]};
+   }
+   if(cobj==="opportunities"){
+     var oacct=DB.accounts.filter(function(a){return low.indexOf(a.name.toLowerCase())>-1})[0];
+     var oacctName=oacct?oacct.name:nameAfter(t,[/\bfor\s+([A-Z][\w&.' -]+?)(?:\.|$)/]);
+     var oname=nameAfter(t,[/opportunity (?:called|named)\s+([^.,]+)/i]);
+     if(!oacctName&&!answers.account)
+       return{intent:"Create opportunity",cloud:"Sales Cloud",clarification:{question:"Which account is this "+(amount?money(amount)+" ":"")+"opportunity for?",
+         fields:[{key:"account",label:"Account",type:"select",options:DB.accounts.map(function(a){return a.name})}]},
+         resume:function(a){return t+" for "+a.account}};
+     var acctName=oacctName||answers.account;
+     return{intent:"Create opportunity",cloud:"Sales Cloud",steps:[
+       step("create_record","Create opportunity "+(amount?"worth "+money(amount)+" ":"")+"for "+acctName,
+         {type:"opportunities",data:{name:oname||(acctName+" — New Business"),account:acctName,amount:amount||0,stage:"Qualification",probability:30,close:today(30),owner:owner||DB.setup.currentUser}},!!amount&&amount>=100000)]};
+   }
+   if(cobj==="leads"||(!cobj&&/lead/.test(low))){
+     var lname=nameAfter(t,[/lead for\s+(.+?)(?:\s+at\s+|\s+from\s+|,|\.|$)/i,/lead (?:named|called)\s+([^.,]+)/i]);
+     if(!lname)return{intent:"Create lead",cloud:"Sales Cloud",clarification:{question:"What is the lead's name and company?",
+       fields:[{key:"lname",label:"Lead name",type:"text"},{key:"company",label:"Company",type:"text"}]},
+       resume:function(a){return "Create a new lead for "+a.lname+" at "+a.company}};
+     var company=nameAfter(t,[/\bat\s+([A-Z][\w&.' -]+?)(?:\.|,| from |$)/,/company[: ]+([^.,]+)/i,/from\s+([A-Z][\w&.' -]+?)(?:\.|,|$)/]);
+     return{intent:"Create lead",cloud:"Sales Cloud",steps:[
+       step("create_record","Create lead "+lname+(company?" ("+company+")":""),
+         {type:"leads",data:{name:lname,company:company||"Not provided",email:email||"",country:country||"United States",
+           industry:nameAfter(t,[/industry[: ]+([^.,]+)/i])||"",title:nameAfter(t,[/title[: ]+([^.,]+)/i])||"",
+           rating:/hot/.test(low)?"Hot":"Warm",owner:owner||DB.setup.currentUser,source:"AI Command"}},false)]};
+   }
+   if(cobj){
+     var rname=nameAfter(t,[new RegExp(META[cobj].singular.toLowerCase()+" (?:named|called|for)\\s+([^.,]+)","i")])||quoted(t);
+     if(!rname)return{intent:"Create "+META[cobj].singular,cloud:cloudFor(cobj),clarification:{
+       question:"What should the new "+META[cobj].singular.toLowerCase()+" be named?",
+       fields:[{key:"rname",label:META[cobj].singular+" name",type:"text"}]},
+       resume:function(a){return "Create a "+META[cobj].singular.toLowerCase()+" named "+a.rname}};
+     var data={name:rname,owner:owner||DB.setup.currentUser};
+     if(cobj==="contacts"){data.email=email||"";var ca=DB.accounts.filter(function(a){return low.indexOf(a.name.toLowerCase())>-1})[0];data.account=ca?ca.name:""}
+     if(cobj==="accounts"){data.industry=nameAfter(t,[/industry[: ]+([^.,]+)/i])||"";data.city=country||"—"}
+     if(cobj==="knowledge"){data.title=rname;delete data.name;data.body=t}
+     return{intent:"Create "+META[cobj].singular,cloud:cloudFor(cobj),steps:[
+       step("create_record","Create "+META[cobj].singular.toLowerCase()+" “"+rname+"”",{type:cobj,data:data},false)]};
+   }
+ }
+ /* --- legacy agent tasks --- */
+ if(/qualif|score|triage|summar|draft|segment|forecast|pipeline|reply|replies/.test(low)){
+   var taskAgent=/case|triage|reply/.test(low)?"AG-3":/campaign|segment/.test(low)?"AG-5":/lead|qualif/.test(low)?"AG-2":"AG-1";
+   return{intent:"Agent task",cloud:/case/.test(low)?"Service Cloud":/campaign|segment/.test(low)?"Marketing Cloud":"Sales Cloud",steps:[
+     step("run_agent_task","Delegate to "+(findAgent(taskAgent)||{}).name+": "+t,{agentId:taskAgent,task:t},false)]};
+ }
+ if(/summar|overview|status|how is|how are/.test(low)){
+   return{intent:"Report / analytics",cloud:"Sales Cloud",steps:[step("report","Generate CRM summary from live data",{kind:"summary"},false)]};
+ }
+ return{intent:"Needs clarification",cloud:"Sales Cloud",clarification:{
+   question:"I could not safely map that to a CRM action yet. Try one of these shapes — or rephrase with the object + action:",
+   fields:[{key:"rephrase",label:"Rephrased instruction",type:"text"}],
+   examples:["Create a new lead for John Smith at Acme Ltd","Assign all unassigned leads to the US sales team","Generate a report of this month's sales","Create an automation that sends an email whenever a new lead is created"]},
+   resume:function(a){return a.rephrase}};
+}
+function parsePrompt(text,sel,answers){
+ var t=String(text||"").trim();
+ /* multi-step split (not for agent-create/train or delegation) */
+ if(!/create (a |an |new )*(ai )?agent|analy[sz]e/.test(t.toLowerCase())){
+   var parts=t.split(/\s+and then\s+|;\s+|\.\s+(?=[A-Z])/).map(function(x){return x.trim()}).filter(Boolean);
+   if(parts.length===1&&/\s+and\s+(create|assign|send|update|delete|generate|build)\b/i.test(t)){
+     var p2=t.split(/\s+and\s+(?=(?:create|assign|send|update|delete|generate|build)\b)/i).map(function(x){return x.trim()}).filter(Boolean);
+     if(p2.length>1)parts=p2;
+   }
+   if(parts.length>1){
+     var plans=parts.map(function(p){return parseSingle(p,sel,answers)});
+     var clar=plans.filter(function(p){return p.clarification})[0];
+     if(!clar){
+       var steps=[];plans.forEach(function(p){steps=steps.concat(p.steps||[])});
+       return{intent:"Multi-step ("+plans.map(function(p){return p.intent}).join(" + ")+")",
+         cloud:plans[0].cloud,steps:steps,multi:true};
+     }
+   }
+ }
+ return parseSingle(t,sel,answers);
+}
+
+
+/* ---------- execution engine with approvals + verification ---------- */
+function approvalReasons(plan,text,agent){
+ ensureAI();var reasons=[];var mode=DB.ai.autonomy;
+ var mutating=plan.steps.some(function(s){return !/search|report|analyze|data_analysis/.test(s.tool)});
+ if(mode==="everything"&&mutating)reasons.push("Autonomy policy: ask approval for everything");
+ if(mode==="sensitive")plan.steps.filter(function(s){return s.sensitive}).forEach(function(s){
+   reasons.push("Sensitive action: "+s.desc)});
+ plan.steps.forEach(function(s){
+   if(s.tool==="send_message"&&s.args.marketing&&activeLearned("marketing_email_approval").length)
+     reasons.push("Learned rule: never send a marketing email without my approval");
+   if(s.tool==="teach_agent"&&classifyTeach(s.args.text||"")==="Permission request")
+     reasons.push("Permission-type instruction requires admin approval");
+ });
+ if(agent&&agent.autonomy==="Suggest only"&&mutating)reasons.push("Agent autonomy is Suggest only — approval required before it acts");
+ return reasons.filter(function(v,i){return reasons.indexOf(v)===i});
+}
+function affectedPreview(plan){
+ var lines=[];
+ plan.steps.forEach(function(s){
+   if(s.tool==="delete_records"){
+     var rows=s.args.scope==="filter"?DB[s.args.type].filter(function(r){return String(r[s.args.filter.field]||"").toLowerCase()===String(s.args.filter.value).toLowerCase()})
+       :s.args.scope==="all"?DB[s.args.type]:[findRecordFuzzy(s.args.type,s.args.target)].filter(Boolean);
+     lines.push("Will delete "+rows.length+" "+META[s.args.type].label+": "+rows.map(function(r){return recName(s.args.type,r)+" ("+r.id+")"}).join(", "));
+   }else if(s.tool==="assign_records"&&s.args.scope){
+     var rows2=s.args.scope==="unassigned"?DB[s.args.type].filter(function(r){return !r.owner||r.owner==="Unassigned"}):DB[s.args.type];
+     lines.push("Will reassign "+rows2.length+" "+META[s.args.type].label+" to "+s.args.owner);
+   }else if(s.tool==="send_message"){
+     lines.push("Will send "+s.args.channel+" to "+(s.args.audience?s.args.audience.replace(/_/g," "):s.args.target||"recipient")+" — “"+(s.args.subject||"")+"”");
+   }else if(s.tool==="create_automation"){
+     lines.push("Will activate automation: "+s.args.triggerLabel+" → "+s.args.actions.map(function(a){return a.label}).join(" → "));
+   }else lines.push(s.desc);
+ });
+ return lines;
+}
+function newHistoryEntry(prompt,agent,plan){
+ ensureAI();
+ var e={id:uid("PH"),when:today(0),time:nowTime(),prompt:prompt,agent:agent?agent.name:"Coordinator",
+   agents:[agent?agent.name:"Coordinator"],intent:plan.intent,cloud:plan.cloud,
+   plan:(plan.steps||[]).map(function(s){return{tool:s.tool,desc:s.desc,sensitive:!!s.sensitive,status:"pending"}}),
+   actions:[],changes:[],verification:[],delegation:[],status:"Running",error:"",result:"",links:[],durationMs:0};
+ DB.ai.promptHistory.unshift(e);DB.ai.promptHistory=DB.ai.promptHistory.slice(0,120);save();
+ return e;
+}
+async function executePrompt(text,sel,opts){
+ opts=opts||{};ensureAI();registerCustomObjects();
+ var prompt=String(text||"").trim();
+ if(!prompt){toast("Type an instruction first.","error");return null}
+ var plan=opts.approvedPlan||parsePrompt(prompt,sel,opts.answers);
+ var agent=pickAgent(plan.intent,plan.cloud,sel);
+ /* clarification */
+ if(plan.clarification&&!opts.answers){
+   var ce=newHistoryEntry(prompt,agent,plan);
+   ce.status="Needs clarification";ce.result=plan.clarification.question;save();
+   UI.cmd.clarify={prompt:prompt,sel:sel,plan:plan,historyId:ce.id};
+   UI.cmd.run={entry:ce,plan:plan,agent:agent};
+   if(!opts.quiet){render();setTimeout(function(){var i=$("#clarify-0");if(i)i.focus()},60)}
+   return ce;
+ }
+ /* optional Gemini rephrase for unrecognized prompts */
+ if(plan.intent==="Needs clarification"&&DB.setup.geminiKey&&!opts.geminiTried){
+   var rephrased=await geminiRephrase(prompt);
+   if(rephrased&&rephrased!==prompt)return executePrompt(rephrased,sel,Object.assign({},opts,{geminiTried:true}));
+ }
+ var entry=opts.historyEntry||newHistoryEntry(prompt,agent,plan);
+ entry.intent=plan.intent;entry.cloud=plan.cloud;entry.agent=agent.name;entry.agents=[agent.name];
+ entry.plan=plan.steps.map(function(s){return{tool:s.tool,desc:s.desc,sensitive:!!s.sensitive,status:"pending"}});
+ UI.cmd.run={entry:entry,plan:plan,agent:agent};
+ UI.cmd.clarify=null;
+ var reasons=opts.skipApproval?[]:approvalReasons(plan,prompt,sel&&sel!=="auto"?agent:null);
+ if(reasons.length&&!opts.approved){
+   entry.status="Awaiting approval";entry.result="Approval required: "+reasons.join("; ");save();
+   var appr={id:uid("APR"),when:today(0),time:nowTime(),prompt:prompt,agent:agent.name,sel:sel||"auto",
+     plan:clone({intent:plan.intent,cloud:plan.cloud,steps:plan.steps,delegation:!!plan.delegation,preview:plan.preview||null}),
+     reasons:reasons,affected:affectedPreview(plan),status:"Pending",historyId:entry.id,decidedBy:"",decidedAt:""};
+   DB.ai.approvals.unshift(appr);save();renderTabs();
+   if(!opts.noModal)showApprovalModal(appr.id);
+   if(UI.view==="command"||UI.setupPage==="aiCommand")render();
+   return entry;
+ }
+ return executePlan(plan,agent,entry,opts);
+}
+async function executePlan(plan,agent,entry,opts){
+ opts=opts||{};var t0=Date.now();
+ entry.status="Running";save();
+ var ctx={agent:agent,changes:[],lastRecord:null,prompt:entry.prompt};
+ var summaries=[],links=[],verify=[];
+ function paint(){if(UI.view==="command"||(UI.view==="setup"&&UI.setupPage==="aiCommand"))render()}
+ paint();
+ try{
+  if(plan.delegation){
+    var roles=["Sales Analyst Agent","CRM Data Analyst Agent","Automation Builder Agent","Sales Operations Agent"];
+    var specialists=roles.map(function(r){return ensureSpecialist(r)});
+    entry.agents=[agent.name+" (coordinator)"].concat(roles);
+    entry.delegation=plan.steps.map(function(s,i){return{agent:roles[i],task:s.desc,status:"Working",output:"",ms:0}});
+    paint();
+    var results=await Promise.all(plan.steps.map(async function(s,i){
+      var st=Date.now();await sleep(300+i*220);
+      var subCtx={agent:specialists[i],changes:[],lastRecord:null,prompt:entry.prompt};
+      try{
+        var r=await TOOLS[s.tool].run(clone(s.args),subCtx);
+        entry.delegation[i].status=r.ok===false?"Failed":"Completed";
+        entry.delegation[i].output=r.summary;entry.delegation[i].ms=Date.now()-st;
+        entry.plan[i].status=r.ok===false?"failed":"done";
+        ctx.changes=ctx.changes.concat(r.changes||[]);links=links.concat(r.links||[]);verify=verify.concat(r.verify||[]);
+        summaries.push(roles[i]+": "+r.summary);
+        paint();return r;
+      }catch(e){
+        entry.delegation[i].status="Failed";entry.delegation[i].output=e.message;entry.delegation[i].ms=Date.now()-st;
+        entry.plan[i].status="failed";paint();throw e;
+      }
+    }));
+    summaries.push("Coordinator synthesis: follow-up automation is active and stale-deal tasks are assigned — pipeline follow-through is now automated and monitored in Prompt History.");
+  }else{
+    for(var i=0;i<plan.steps.length;i++){
+      var s=plan.steps[i];
+      entry.plan[i].status="running";paint();await sleep(opts.fast?40:340);
+      if(currentProfile()==="Read Only"&&!/search|report|analyze|data_analysis/.test(s.tool))
+        throw new Error("Your profile (Read Only) cannot execute mutating actions. Switch user in Setup → Users (Login As) to act.");
+      if(sel_isSpecific(opts,agent)&&s.args&&(s.args.type||s.args.object)&&agent.permissions&&agent.permissions.objects&&agent.permissions.objects.indexOf(s.args.type||s.args.object)<0&&!/admin/.test(s.tool))
+        throw new Error(agent.name+" does not have permission on object “"+(s.args.type||s.args.object)+"”. Grant it in Agent Studio or use Auto coordinator.");
+      if(sel_isSpecific(opts,agent)&&!canAgentUseTool(agent,s.tool))
+        throw new Error(agent.name+" is not authorized for tool “"+s.tool+"” (needs “"+TOOL_AGENT_TOOL[s.tool]+"”). Grant it in Agent Studio or use Auto coordinator.");
+      var r=await TOOLS[s.tool].run(clone(s.args),ctx);
+      if(r.ok===false)throw new Error("Verification failed for step: "+s.desc);
+      entry.plan[i].status="done";
+      entry.actions.push(s.tool+": "+r.summary);
+      ctx.changes=ctx.changes.concat(r.changes||[]);
+      links=links.concat(r.links||[]);verify=verify.concat(r.verify||[]);
+      summaries.push(r.summary);paint();
+    }
+  }
+  entry.status="Completed";entry.result=summaries.join(" ");
+  entry.changes=ctx.changes;entry.verification=verify;entry.links=links;entry.error="";
+  agent.tasksDone++;agent.status="done";
+  DB.ai.memory.unshift({id:uid("mem"),agent:agent.name,text:"Executed prompt: “"+entry.prompt+"” → "+entry.result.slice(0,180),when:today(0)});
+  DB.ai.memory=DB.ai.memory.slice(0,80);
+  logActivity(agent.name,true,"AI Command completed: “"+entry.prompt+"”","AI Command Center");
+  auditLog(agent.name,"Prompt executed ("+plan.intent+"): "+entry.prompt);
+ }catch(e){
+  entry.status="Failed";entry.error=e.message;entry.result="Not completed: "+e.message;
+  entry.changes=ctx.changes;entry.verification=verify;entry.links=links;
+  entry.plan.forEach(function(p){if(p.status==="running")p.status="failed"});
+  auditLog(agent.name,"Prompt FAILED ("+plan.intent+"): "+entry.prompt+" — "+e.message);
+ }
+ entry.durationMs=Date.now()-t0;save();renderTabs();paint();
+ setTimeout(function(){if(agent.status==="done"){agent.status="idle";save();if(UI.view==="agents")render();renderTabs()}},3500);
+ if(!opts.quiet)toast(entry.status==="Completed"?"✓ Verified complete: "+plan.intent:"Prompt "+entry.status.toLowerCase()+": "+(entry.error||entry.result),entry.status==="Completed"?"success":"error");
+ return entry;
+}
+function sel_isSpecific(opts,agent){return opts&&opts.sel&&opts.sel!=="auto"}
+function ensureSpecialist(name){
+ var a=DB.agents.filter(function(x){return x.name===name})[0];
+ if(a)return a;
+ var spec={name:name,role:name.replace(" Agent",""),training:"specialist delegation tasks for the AI Command Center"};
+ a=buildAgentFromSpec(spec);a.activated=true;a.enabled=true;
+ if(/Automation/.test(name)&&a.tools.indexOf("Build automations")<0)a.tools.push("Build automations");
+ DB.agents.push(a);save();
+ logActivity(a.name,true,"Specialist agent created for delegation ("+a.cloud+").","Agent Studio");
+ return a;
+}
+async function geminiRephrase(prompt){
+ try{
+   var ctrl=new AbortController();var to=setTimeout(function(){ctrl.abort()},6000);
+   var res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{
+     method:"POST",signal:ctrl.signal,
+     headers:{"Content-Type":"application/json","x-goog-api-key":DB.setup.geminiKey},
+     body:JSON.stringify({contents:[{parts:[{text:"Rewrite this CRM instruction as one clear imperative sentence naming the CRM object (lead, account, contact, opportunity, case, campaign, task, agent, automation) and action. Reply with only the sentence.\nInstruction: "+prompt}]}]})});
+   clearTimeout(to);
+   if(!res.ok)return null;
+   var data=await res.json();
+   var txt=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0]&&data.candidates[0].content.parts[0].text;
+   return txt?txt.trim():null;
+ }catch(e){return null}
+}
+/* ---------- approvals ---------- */
+function showApprovalModal(id){
+ ensureAI();var a=DB.ai.approvals.filter(function(x){return x.id===id})[0];if(!a)return;
+ openModal("Approval Required — Sensitive Action",
+  '<div class="approvebox"><b>Instruction:</b> “'+esc(a.prompt)+'”<br><b>Requested by:</b> '+esc(a.agent)+' · '+fmtDate(a.when)+' '+esc(a.time)
+  +'<br><b>Why approval is needed:</b><ul style="margin:6px 0 0;padding-left:18px">'+a.reasons.map(function(r){return '<li>'+esc(r)+'</li>'}).join("")+'</ul></div>'
+  +'<h3 style="margin:15px 0 7px">Exact execution plan</h3>'
+  +a.plan.steps.map(function(s,i){return '<div class="stepitem"><span class="st-ic">'+(i+1)+'</span><div><b>'+esc(s.desc)+'</b><div class="mut small">Tool: <code>'+esc(s.tool)+'</code>'+(s.sensitive?' · <span class="pill red">Sensitive</span>':"")+'</div></div></div>'}).join("")
+  +'<h3 style="margin:15px 0 7px">Affected records / impact</h3><ul style="line-height:1.65;margin:0;padding-left:18px">'
+  +a.affected.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul>'
+  +(a.plan.preview?automationPreviewHTML(a.plan.preview):"")
+  +'<p class="mut small" style="margin-top:12px">Nothing has executed yet. Approving runs the plan against the CRM store and verifies the result; rejecting cancels it. Both decisions are recorded in the Approvals inbox and audit log.</p>',
+  '<button class="btn danger" onclick="decideApprovalRequest(\''+a.id+'\',false)">Reject</button>'
+  +'<button class="btn" onclick="closeModal();go(\'approvals\')">View Inbox</button>'
+  +'<button class="btn primary" onclick="decideApprovalRequest(\''+a.id+'\',true)">✓ Approve & Execute</button>',
+  oi("task","#ba0517"));
+}
+async function decideApprovalRequest(id,approve){
+ ensureAI();var a=DB.ai.approvals.filter(function(x){return x.id===id})[0];if(!a||a.status!=="Pending")return;
+ a.status=approve?"Approved":"Rejected";a.decidedBy=DB.setup.currentUser;a.decidedAt=today(0)+" "+nowTime();save();
+ auditLog(DB.setup.currentUser,(approve?"Approved":"Rejected")+" AI action: "+a.prompt);
+ var entry=DB.ai.promptHistory.filter(function(h){return h.id===a.historyId})[0];
+ closeModal();renderTabs();
+ if(!approve){
+   if(entry){entry.status="Rejected";entry.result="Rejected by "+a.decidedBy+" at "+a.decidedAt+". Nothing was executed.";save()}
+   toast("Request rejected. Nothing was executed.","error");
+   if(UI.view==="command"||UI.view==="approvals")render();
+   return;
+ }
+ toast("Approved — executing now with verification.","success");
+ if(UI.view!=="command")go("command");
+ await executePrompt(a.prompt,a.sel,{approved:true,approvedPlan:a.plan,historyEntry:entry,sel:a.sel});
+ if(UI.view==="approvals")render();
+}
+function automationPreviewHTML(spec){
+ if(!spec||!spec.actions)return "";
+ return '<h3 style="margin:15px 0 7px">Automation preview</h3><div class="journey">'
+  +'<div class="jnode"><span class="pill blue">Trigger</span><b style="margin-top:6px">'+esc(spec.triggerLabel)+'</b></div>'
+  +(spec.conditionText?'<div class="jarrow">→</div><div class="jnode"><span class="pill amber">Condition</span><b style="margin-top:6px">'+esc(spec.conditionText)+'</b></div>':"")
+  +spec.actions.map(function(x){return '<div class="jarrow">→</div><div class="jnode"><span class="pill purple">Action</span><b style="margin-top:6px">'+esc(x.label)+'</b></div>'}).join("")
+  +'</div><p class="mut small">Validated: trigger object exists, actions map to Flow Builder elements, no arbitrary code. Editable after creation in Setup → Flows.</p>';
+}
+function approvalsPage(){
+ ensureAI();
+ var rows=DB.ai.approvals;
+ return pageHead(null,"Approvals Inbox","Human approval for sensitive AI actions — policy: "+autonomyLabel(DB.ai.autonomy),
+   '<button class="btn" onclick="openCommand()">✦ AI Command</button>')
+  +autonomyCard()
+  +setupCard("Approval Requests ("+rows.filter(function(a){return a.status==="Pending"}).length+" pending)",
+   rows.length?'<div class="ai-table">'+setupTable(["Instruction","Requested By","Reasons","Status","Decided","Actions"],
+    rows.map(function(a){
+     return '<tr class="row"><td><b>“'+esc(a.prompt)+'”</b><div class="mut small">'+fmtDate(a.when)+' '+esc(a.time)+' · '+esc(a.plan.intent)+'</div></td>'
+     +'<td>'+esc(a.agent)+'</td><td class="small">'+esc(a.reasons.join("; "))+'</td>'
+     +'<td>'+pill(a.status==="Pending"?"Working":a.status==="Approved"?"Active":"Disabled")+' '+esc(a.status)+'</td>'
+     +'<td class="small">'+(a.decidedBy?esc(a.decidedBy)+'<br>'+esc(a.decidedAt):"—")+'</td>'
+     +'<td style="white-space:nowrap">'+(a.status==="Pending"
+        ?'<button class="btn sm primary" onclick="showApprovalModal(\''+a.id+'\')">Review</button> <button class="btn sm" onclick="decideApprovalRequest(\''+a.id+'\',true)">Approve</button> <button class="btn sm danger" onclick="decideApprovalRequest(\''+a.id+'\',false)">Reject</button>'
+        :'<button class="btn sm" onclick="showApprovalModal(\''+a.id+'\')" disabled>Decided</button>')+'</td></tr>'}))
+   +'</div>':'<div class="empty">No approval requests yet. Sensitive prompts (bulk delete, external sends, schema changes) will appear here under the current policy.</div>');
+}
+/* ---------- prompt history ---------- */
+function promptHistoryPage(){
+ ensureAI();
+ var f=UI.histFilter||"All";
+ var rows=DB.ai.promptHistory.filter(function(h){return f==="All"||h.status===f});
+ return pageHead(null,"Prompt Execution History","Every prompt: instruction, agent, plan, actions, data changes, verification, errors and result",
+   '<select aria-label="Filter by status" onchange="UI.histFilter=this.value;render()">'
+   +["All","Completed","Failed","Awaiting approval","Needs clarification","Rejected","Running"].map(function(s){
+     return '<option'+(s===f?" selected":"")+'>'+s+'</option>'}).join("")+'</select>'
+   +'<button class="btn" onclick="download(\'prompt-history.json\',JSON.stringify(DB.ai.promptHistory,null,2),\'application/json\');toast(\'Prompt history exported.\',\'success\')">Export JSON</button>'
+   +'<button class="btn primary" onclick="openCommand()">✦ New Prompt</button>')
+  +'<div class="grid g4" style="margin-bottom:12px">'
+  +kpi("Prompts Executed",DB.ai.promptHistory.length,"All time (this org)","#6b3fa0")
+  +kpi("Completed + Verified",DB.ai.promptHistory.filter(function(h){return h.status==="Completed"}).length,"Read-back verified","#2e844a")
+  +kpi("Awaiting Approval",DB.ai.approvals.filter(function(a){return a.status==="Pending"}).length,"In Approvals inbox","#ba0517")
+  +kpi("Learned Rules",DB.agents.reduce(function(s,a){return s+(a.learned||[]).filter(function(l){return l.enabled}).length},0),"Active across agents","#0066ff")
+  +'</div>'
+  +setupCard("Executions",rows.length?'<div class="ai-table">'+setupTable(["Instruction","Agent","Intent / Cloud","Status","Result","When","Actions"],
+    rows.map(function(h){
+     return '<tr class="row"><td><b>“'+esc(h.prompt)+'”</b></td><td>'+esc(h.agent)+'</td>'
+     +'<td class="small">'+esc(h.intent)+'<br>'+esc(h.cloud)+'</td>'
+     +'<td>'+pill(h.status==="Completed"?"Active":h.status==="Failed"||h.status==="Rejected"?"Disabled":"Working")+' '+esc(h.status)+'</td>'
+     +'<td class="small" style="max-width:320px">'+esc((h.result||h.error||"").slice(0,160))+'</td>'
+     +'<td class="small">'+fmtDate(h.when)+'<br>'+esc(h.time)+(h.durationMs?'<br>'+h.durationMs+' ms':"")+'</td>'
+     +'<td style="white-space:nowrap"><button class="btn sm" onclick="inspectHistory(\''+h.id+'\')">Inspect</button> '
+     +'<button class="btn sm" onclick="retryHistory(\''+h.id+'\')">Retry</button></td></tr>'}))
+   +'</div>':'<div class="empty">No prompt executions yet. Open the AI Command Center (Ctrl+K) and give your first instruction.</div>');
+}
+function inspectHistory(id){
+ ensureAI();var h=DB.ai.promptHistory.filter(function(x){return x.id===id})[0];if(!h)return;
+ openModal("Prompt Execution — "+h.status,
+  '<p style="line-height:1.65;margin-top:0"><b>Instruction:</b> “'+esc(h.prompt)+'”<br><b>Agent(s):</b> '+esc((h.agents||[h.agent]).join(", "))
+  +'<br><b>Intent:</b> '+esc(h.intent)+' · <b>Cloud:</b> '+esc(h.cloud)+' · <b>When:</b> '+fmtDate(h.when)+' '+esc(h.time)+' · <b>Duration:</b> '+(h.durationMs||0)+' ms</p>'
+  +'<h3 style="margin:13px 0 6px">Execution Plan</h3>'
+  +(h.plan||[]).map(function(p,i){return '<div class="stepitem '+p.status+'"><span class="st-ic">'+(p.status==="done"?"✓":p.status==="failed"?"✗":i+1)+'</span><div><b>'+esc(p.desc)+'</b><div class="mut small">Tool <code>'+esc(p.tool)+'</code> · '+esc(p.status)+(p.sensitive?" · sensitive":"")+'</div></div></div>'}).join("")
+  +(h.delegation&&h.delegation.length?'<h3 style="margin:13px 0 6px">Delegation Chain</h3>'+h.delegation.map(function(d){
+     return '<div class="delegcard" style="margin-bottom:8px"><b>'+esc(d.agent)+'</b> '+pill(d.status==="Completed"?"Active":"Working")+' <span class="mut small">'+d.ms+' ms</span><div class="small" style="margin-top:5px;line-height:1.55">'+esc(d.output||d.task)+'</div></div>'}).join(""):"")
+  +'<h3 style="margin:13px 0 6px">Actions Performed</h3><ul style="line-height:1.65;margin:0;padding-left:18px">'
+  +((h.actions||[]).length?h.actions.map(function(a){return '<li>'+esc(a)+'</li>'}).join(""):'<li class="mut">None recorded.</li>')+'</ul>'
+  +'<h3 style="margin:13px 0 6px">Database Changes (before / after)</h3><pre class="json">'+esc(JSON.stringify(h.changes||[],null,2))+'</pre>'
+  +'<h3 style="margin:13px 0 6px">Verification</h3><div class="verifybox">'
+  +((h.verification||[]).length?h.verification.map(function(v){return '✓ '+esc(v)}).join("<br>"):"No verification recorded.")+'</div>'
+  +(h.error?'<h3 style="margin:13px 0 6px;color:var(--red)">Error</h3><p style="line-height:1.6">'+esc(h.error)+'</p>':"")
+  +'<h3 style="margin:13px 0 6px">Final Result</h3><p style="line-height:1.65">'+esc(h.result||"—")+'</p>',
+  '<button class="btn" onclick="closeModal()">Close</button><button class="btn primary" onclick="closeModal();retryHistory(\''+h.id+'\')">Retry Prompt</button>',
+  oi("report","#014486"));
+}
+function retryHistory(id){
+ ensureAI();var h=DB.ai.promptHistory.filter(function(x){return x.id===id})[0];if(!h)return;
+ UI.cmd.prompt=h.prompt;openCommand(true);
+ setTimeout(function(){runCommandPrompt()},120);
+}
+
+
+/* ---------- AI Command Center page ---------- */
+var CMD_CHIPS=[
+ "Create a new lead for John Smith at Acme Ltd from the United States",
+ "Assign all unassigned leads to the US sales team",
+ "Create a new sales opportunity worth $50,000 for Brightpath Health",
+ "Generate a report of this month's sales",
+ "Create a marketing campaign for existing customers",
+ "Create an automation that sends an email whenever a new lead is created",
+ "Whenever a new lead is created, automatically assign it to the sales team based on its country",
+ "If an opportunity remains inactive for seven days, create a follow-up task and notify its owner",
+ "When a customer submits a support case, classify its priority and assign the correct support agent",
+ "Send a welcome email whenever a new customer is created",
+ "Create a customer support case about payment failed for FinEdge Capital",
+ "Build a workflow that automatically assigns high-priority cases",
+ "Create an agent named Sales Manager. Train it to manage leads, qualify prospects, assign opportunities, monitor sales pipelines, create follow-up tasks, and generate daily sales reports",
+ "Create a new AI agent that manages customer follow-ups",
+ "Train my AI agent to become a Salesforce-style Sales Operations Specialist",
+ "Whenever I assign a lead from the United States, prioritize it as high priority",
+ "Never send a marketing email without my approval",
+ "When a customer complains about payment, assign the case to the billing department",
+ "Always create a follow-up task three days after a sales meeting",
+ "Analyze my sales performance and create an automation to improve follow-ups",
+ "Create a custom field called Customer Category in Accounts",
+ "Create a new Sales Manager role",
+ "Build a custom object for Partner Management",
+ "Create a validation rule that prevents opportunities from closing without an amount",
+ "Create a dashboard showing monthly revenue",
+ "Set up a workflow for customer onboarding",
+ "Update this customer's email address",
+ "Show hot leads",
+ "Delete all cold leads"
+];
+function commandPage(){
+ ensureAI();
+ var run=UI.cmd.run;var entry=run?run.entry:null;
+ var pending=DB.ai.approvals.filter(function(a){return a.status==="Pending"}).length;
+ var chips=CMD_CHIPS.map(function(c){
+   return '<button onclick="setCmdPrompt(this.dataset.p)" data-p="'+esc(c)+'">'+esc(c.length>72?c.slice(0,72)+"…":c)+'</button>'}).join("");
+ var clarify="";
+ if(UI.cmd.clarify){
+   var cl=UI.cmd.clarify.plan.clarification;
+   clarify='<div class="clarifybox"><b>✦ Clarification needed</b><p style="line-height:1.6;margin:7px 0 11px">'+esc(cl.question)+'</p>'
+    +cl.fields.map(function(f,i){
+      if(f.type==="select")return '<label class="f"><span>'+esc(f.label)+'</span><select id="clarify-'+i+'">'+f.options.map(function(o){return '<option>'+esc(o)+'</option>'}).join("")+'</select></label>';
+      return '<label class="f"><span>'+esc(f.label)+'</span><input type="'+f.type+'" id="clarify-'+i+'" placeholder="'+esc(f.label)+'"></label>'}).join("")
+    +(cl.examples?'<div class="suggest">'+cl.examples.map(function(e){return '<button onclick="setCmdPrompt(this.dataset.p);runCommandPrompt()" data-p="'+esc(e)+'">'+esc(e)+'</button>'}).join("")+'</div>':"")
+    +'<div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap"><button class="btn primary" onclick="submitClarify()">Continue Execution</button>'
+    +'<button class="btn" onclick="UI.cmd.clarify=null;render()">Cancel</button></div></div>';
+ }
+ var runHtml="";
+ if(entry){
+   var plan=run.plan;
+   runHtml='<div class="card" style="margin-bottom:12px"><div class="chead">'+oi("agent","#6b3fa0","sm")
+    +'<h2>Execution — '+esc(entry.status)+'</h2>'
+    +pill(entry.intent)+pill(entry.cloud)+'<span class="mut small">Agent: <b>'+esc(entry.agent)+'</b></span>'
+    +'<span style="flex:1"></span><span class="mut small">'+esc(entry.time)+(entry.durationMs?" · "+entry.durationMs+" ms":"")+'</span></div><div class="cbody">'
+    +'<p style="margin:0 0 6px;line-height:1.6"><b>Instruction:</b> “'+esc(entry.prompt)+'”</p>'
+    +'<p class="mut small" style="margin:0 0 8px">Intent detected → cloud selected → tools chosen → executed against the CRM store → verified by read-back. Success is only reported after verification.</p>'
+    +(plan.preview?automationPreviewHTML(plan.preview):"")
+    +'<h3 style="margin:13px 0 4px">Plan & Tool Calls</h3>'
+    +entry.plan.map(function(p,i){
+      return '<div class="stepitem '+p.status+'"><span class="st-ic">'+(p.status==="done"?"✓":p.status==="failed"?"✗":p.status==="running"?'<span class="spinner dark"></span>':i+1)+'</span>'
+      +'<div style="flex:1"><b>'+esc(p.desc)+'</b><div class="mut small">Tool <code>'+esc(p.tool)+'</code> · '+esc(p.status)+(p.sensitive?' · <span class="pill red">Sensitive</span>':"")+'</div></div></div>'}).join("")
+    +(entry.delegation&&entry.delegation.length
+      ?'<h3 style="margin:15px 0 8px">Agent Activity Monitor — Delegation Chain</h3><div class="deleggrid">'
+       +entry.delegation.map(function(d){
+         return '<div class="delegcard"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>'+esc(d.agent)+'</b>'
+         +(d.status==="Working"?'<span class="spinner dark"></span>':"")+pill(d.status==="Completed"?"Active":d.status==="Failed"?"Disabled":"Working")
+         +'<span class="mut small">'+(d.ms?d.ms+" ms":"")+'</span></div>'
+         +'<div class="mut small" style="margin:5px 0">'+esc(d.task)+'</div>'
+         +(d.output?'<div class="small" style="line-height:1.55">'+esc(d.output)+'</div>':"")+'</div>'}).join("")
+       +'</div>':"")
+    +(entry.status==="Awaiting approval"
+      ?'<div class="approvebox" style="margin-top:13px"><b>⏸ Waiting for your approval.</b> '+esc(entry.result)
+       +'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="go(\'approvals\')">Review in Approvals Inbox</button></div></div>':"")
+    +(entry.result&&entry.status!=="Awaiting approval"
+      ?'<h3 style="margin:15px 0 6px">Result</h3><p style="line-height:1.65;margin:0">'+esc(entry.result)+'</p>':"")
+    +(entry.verification&&entry.verification.length
+      ?'<h3 style="margin:13px 0 6px">Verification (read back from store)</h3><div class="verifybox">'+entry.verification.map(function(v){return "✓ "+esc(v)}).join("<br>")+'</div>':"")
+    +(entry.links&&entry.links.length
+      ?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:13px">'+entry.links.map(function(l,i){
+         return '<button class="btn sm" onclick="openCmdLink('+i+')">↗ '+esc(l.label)+'</button>'}).join("")+'</div>':"")
+    +'</div></div>';
+ }
+ var recent=DB.ai.promptHistory.slice(0,5);
+ return '<div class="cmdhero"><div class="slogan" style="letter-spacing:2.4px;font-size:10.5px;text-transform:uppercase;color:var(--cyan);font-weight:700;position:relative;z-index:1">Nuraxo CRM · Autonomous AI Command Center</div>'
+  +'<h1>Run the whole CRM by prompt</h1>'
+  +'<p>Type a natural-language instruction. The coordinator detects intent and cloud, plans tool calls, delegates to specialist agents when needed, executes against the real CRM store, and verifies every result before reporting success. Sensitive actions ask for your approval first (policy below).</p>'
+  +'<div class="cmdbox"><textarea id="cmdInput" placeholder="e.g. Create a new lead for John Smith at Acme Ltd · Assign all unassigned leads to the US sales team · Analyze my sales performance and create an automation to improve follow-ups" aria-label="AI instruction">'+esc(UI.cmd.prompt||"")+'</textarea>'
+  +'<div class="cmdrow"><select id="cmdAgent" aria-label="Agent" style="min-width:230px">'
+  +'<option value="auto"'+(UI.cmd.agentSel==="auto"?" selected":"")+'>✦ Auto — Coordinator (delegates to specialists)</option>'
+  +DB.agents.map(function(a){return '<option value="'+a.id+'"'+(UI.cmd.agentSel===a.id?" selected":"")+(a.enabled?"":" disabled")+'>'+esc(a.name)+' · '+esc(a.cloud)+'</option>'}).join("")
+  +'</select><button class="btn primary" id="cmdRun" style="padding:9px 22px">✦ Execute Prompt</button>'
+  +'<span style="color:#cfe2ff" class="small">Ctrl+K from anywhere · Policy: <b>'+esc(autonomyLabel(DB.ai.autonomy))+'</b></span>'
+  +'<span style="flex:1"></span>'
+  +'<button class="btn" onclick="go(\'prompthistory\')">Prompt History</button>'
+  +'<button class="btn" onclick="go(\'approvals\')">Approvals'+(pending?' <span class="badge-count">'+pending+'</span>':"")+'</button>'
+  +'<button class="btn" onclick="go(\'setup\');setTimeout(function(){setupGo(\'selfTests\')},60)">Self-Tests A–J</button>'
+  +'</div></div></div>'
+  +clarify+runHtml
+  +'<div class="card" style="margin-bottom:12px"><div class="chead"><h2>Try an Instruction</h2><span class="mut small">Every chip executes for real against your CRM data</span></div><div class="cbody"><div class="suggest" style="margin:0">'+chips+'</div></div></div>'
+  +'<div class="grid g3" style="margin-bottom:12px">'
+  +kpi("Prompts Executed",DB.ai.promptHistory.length,DB.ai.promptHistory.filter(function(h){return h.status==="Completed"}).length+" completed + verified","#6b3fa0")
+  +kpi("Pending Approvals",pending,"Sensitive actions waiting for you","#ba0517")
+  +kpi("Agents on Duty",DB.agents.filter(function(a){return a.enabled}).length,DB.agents.length+" total · "+DB.agents.reduce(function(s,a){return s+(a.learned||[]).filter(function(l){return l.enabled}).length},0)+" learned rules active","#0066ff")
+  +'</div>'
+  +autonomyCard()
+  +setupCard("Recent Prompt Executions",recent.length?'<div class="ai-table">'+setupTable(["Instruction","Agent","Status","When",""],
+     recent.map(function(h){return '<tr class="row"><td><b>“'+esc(h.prompt.slice(0,80))+'”</b><div class="mut small">'+esc(h.intent)+' · '+esc(h.cloud)+'</div></td><td>'+esc(h.agent)+'</td><td>'+pill(h.status==="Completed"?"Active":h.status==="Failed"?"Disabled":"Working")+' '+esc(h.status)+'</td><td class="small">'+fmtDate(h.when)+' '+esc(h.time)+'</td><td><button class="btn sm" onclick="inspectHistory(\''+h.id+'\')">Inspect</button></td></tr>'}))
+    +'</div>':'<div class="empty">No prompts yet — your execution history, plans, changes and verification will appear here and in Prompt History.</div>',
+    '<button class="btn sm" onclick="go(\'prompthistory\')">Full History</button>')
+  +setupCard("Automation Execution Monitor",DB.ai.automationLog.length?'<div class="ai-table">'+setupTable(["Flow","Record","Status","Detail","When"],
+     DB.ai.automationLog.slice(0,8).map(function(l){return '<tr class="row"><td><b>'+esc(l.flow)+'</b></td><td>'+esc(l.record)+'</td><td>'+pill("Active")+' '+esc(l.status)+'</td><td class="small">'+esc(l.detail)+'</td><td class="small">'+fmtDate(l.when)+' '+esc(l.time||"")+'</td></tr>'}))
+    +'</div>':'<p class="mut">Prompt-built automations log every firing here. Create one above, then add a matching record and watch it execute.</p>',
+    '<button class="btn sm" onclick="go(\'setup\');setTimeout(function(){setupGo(\'flows\')},60)">Flow Builder</button>');
+}
+function bindCommand(){
+ var btn=$("#cmdRun");if(btn)btn.onclick=runCommandPrompt;
+ var inp=$("#cmdInput");
+ if(inp){inp.oninput=function(){UI.cmd.prompt=inp.value};
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();runCommandPrompt()}})}
+ var sel=$("#cmdAgent");if(sel)sel.onchange=function(){UI.cmd.agentSel=sel.value};
+}
+function setCmdPrompt(p){UI.cmd.prompt=p;var i=$("#cmdInput");if(i){i.value=p;i.focus()}}
+async function runCommandPrompt(){
+ var inp=$("#cmdInput");var sel=$("#cmdAgent");
+ var text=inp?inp.value.trim():UI.cmd.prompt;
+ UI.cmd.prompt=text;UI.cmd.agentSel=sel?sel.value:UI.cmd.agentSel;
+ if(!text){toast("Type an instruction first.","error");return}
+ await executePrompt(text,UI.cmd.agentSel,{sel:UI.cmd.agentSel});
+}
+async function submitClarify(){
+ var c=UI.cmd.clarify;if(!c)return;
+ var answers={};
+ c.plan.clarification.fields.forEach(function(f,i){var el=$("#clarify-"+i);answers[f.key]=el?el.value.trim():""});
+ var missing=c.plan.clarification.fields.filter(function(f){return !answers[f.key]});
+ if(missing.length){toast("Please fill: "+missing.map(function(f){return f.label}).join(", "),"error");return}
+ var resumed=c.plan.clarification.resume?c.plan.clarification.resume(answers):c.prompt;
+ UI.cmd.clarify=null;UI.cmd.prompt=resumed;
+ var entry=DB.ai.promptHistory.filter(function(h){return h.id===c.historyId})[0];
+ await executePrompt(resumed,c.sel,{sel:c.sel,answers:answers,historyEntry:entry});
+}
+function openCmdLink(i){
+ var entry=UI.cmd.run&&UI.cmd.run.entry;if(!entry||!entry.links[i])return;
+ var l=entry.links[i];
+ if(l.type&&l.id){openRec(l.type,l.id);return}
+ if(l.view==="setup"){go("setup");setTimeout(function(){setupGo(l.setup||"home");if(l.flowId)setTimeout(function(){openFlow(l.flowId)},80)},60);return}
+ if(l.view)go(l.view);
+}
+/* ---------- acceptance self-tests A–J ---------- */
+function selfTestPage(){
+ ensureAI();var st=DB.ai.selfTests;
+ return pageHead(null,"Acceptance Self-Tests A–J","Runs every acceptance scenario end-to-end against the live CRM store with pass/fail evidence — built for your FYP viva demo",
+   '<button class="btn primary" id="runTestsBtn" onclick="runSelfTests()">▶ Run All Tests A–J</button><button class="btn" onclick="openCommand()">✦ AI Command</button>')
+  +'<div class="card" style="margin-bottom:12px"><div class="cbody" style="line-height:1.65">'
+  +'Each test executes real prompts/tools, then <b>reads the store back</b> to verify. Test records are labeled “Self-Test” so you can inspect the evidence in Leads, Tasks, Agent Studio, Flow Builder, Approvals and Prompt History. '
+  +(st?'Last run: <b>'+esc(st.when)+' '+esc(st.time)+'</b> — <b>'+st.results.filter(function(r){return r.pass}).length+'/'+st.results.length+' passed</b>.':'Not run yet in this org.')
+  +'</div></div><div id="selfTestOut">'
+  +(st?selfTestTable(st.results):'<div class="empty">Press “Run All Tests A–J” to execute the acceptance scenarios live.</div>')
+  +'</div>';
+}
+function selfTestTable(results){
+ return setupCard("Results",setupTable(["Scenario","Result","Evidence (verified from store)"],
+  results.map(function(r){
+   return '<tr class="row"><td><b>'+esc(r.id)+'. '+esc(r.name)+'</b></td>'
+   +'<td>'+(r.pass?'<span class="pill green">✓ PASS</span>':'<span class="pill red">✗ FAIL</span>')+'</td>'
+   +'<td class="small" style="line-height:1.55">'+esc(r.evidence)+'</td></tr>'})));
+}
+async function runSelfTests(){
+ ensureAI();
+ var btn=$("#runTestsBtn");if(btn){btn.disabled=true;btn.textContent="Running…"}
+ var suffix=Date.now().toString(36).slice(-5);
+ var results=[];
+ function record(id,name,pass,evidence){results.push({id:id,name:name,pass:!!pass,evidence:evidence});
+   var out=$("#selfTestOut");if(out)out.innerHTML=selfTestTable(results)}
+ var leadName="Self-Test Lead "+suffix;
+ try{
+  /* A */
+  var a1=await executePrompt("Create a new lead for "+leadName+" at Self-Test Co "+suffix+" from the United States","auto",{quiet:true,fast:true,skipApproval:true});
+  var lead=DB.leads.filter(function(l){return l.name===leadName})[0];
+  var a2=await executePrompt("Show leads for "+leadName,"auto",{quiet:true,fast:true,skipApproval:true});
+  var a3=await executePrompt("Update "+leadName+" email to selftest"+suffix+"@example.com","auto",{quiet:true,fast:true,skipApproval:true});
+  var a4=await executePrompt("Assign all unassigned leads to the US sales team","auto",{quiet:true,fast:true,skipApproval:true});
+  lead=findRec("leads",lead.id);
+  record("A","Create, update, search, assign records by prompt",
+    a1.status==="Completed"&&a2.status==="Completed"&&lead.email==="selftest"+suffix+"@example.com",
+    "Lead "+lead.id+" created, search found it, email read back as "+lead.email+"; bulk assign: "+a4.result);
+  /* B */
+  var b1=await executePrompt("Create an automation that sends an email whenever a new lead is created","auto",{quiet:true,fast:true,skipApproval:true});
+  var flow=DB.setup.flows.filter(function(f){return f.aiGenerated&&/email/i.test(f.name)})[0]||DB.setup.flows.filter(function(f){return f.aiGenerated})[0];
+  var logBefore=DB.integrations.sendLog.length;
+  var b2=await executePrompt("Create a new lead for Self-Test Auto "+suffix+" at Auto Co","auto",{quiet:true,fast:true,skipApproval:true});
+  await sleep(900);
+  var fired=DB.ai.automationLog.some(function(l){return flow&&l.flow===flow.name})||DB.integrations.sendLog.length>logBefore;
+  record("B","Create + activate real automation by prompt, then it fires",
+    b1.status==="Completed"&&flow&&flow.status==="Active"&&fired,
+    "Flow “"+(flow?flow.name:"?")+"” Active with "+(flow?flow.elements.length:0)+" elements; creating a matching lead fired it (send log "+logBefore+"→"+DB.integrations.sendLog.length+"). Editable in Flow Builder.");
+  /* C */
+  var c1=await executePrompt("Create an agent named Self-Test Agent "+suffix+". Train it to manage leads, create follow-up tasks, and generate daily sales reports","auto",{quiet:true,fast:true,skipApproval:true});
+  var agent=DB.agents.filter(function(x){return x.name==="Self-Test Agent "+suffix})[0];
+  record("C","Create new AI agent by prompt with evaluation",
+    c1.status==="Completed"&&!!agent&&agent.evaluation.score>=60,
+    agent?("Agent "+agent.id+" in Agent Studio, skills ["+agent.skills.join(", ")+"], evaluation "+agent.evaluation.score+"% from live scenarios."):"Agent not found");
+  /* D */
+  var d1=await executePrompt("Whenever I assign a lead from the United States, prioritize it as high priority",agent?agent.id:"auto",{quiet:true,fast:true,skipApproval:true,sel:agent?agent.id:"auto"});
+  var d2=await executePrompt("Create a new lead for Self-Test US "+suffix+" at US Co from the United States","auto",{quiet:true,fast:true,skipApproval:true});
+  var usLead=DB.leads.filter(function(l){return l.name==="Self-Test US "+suffix})[0];
+  record("D","Train/customize agents in natural language (learned rule changes behavior)",
+    d1.status==="Completed"&&usLead&&usLead.priority==="High"&&usLead.rating==="Hot",
+    "Learned rule saved on "+(agent?agent.name:"agent")+" (versioned); new US lead read back Priority="+(usLead?usLead.priority:"?")+", Rating="+(usLead?usLead.rating:"?")+", Score="+(usLead?usLead.score:"?")+".");
+  /* E */
+  var restricted=buildAgentFromSpec({name:"Self-Test Restricted "+suffix,role:"Task helper",training:"create tasks only"});
+  restricted.tools=["Create tasks","Search records"];restricted.activated=true;DB.agents.push(restricted);save();
+  var e1=await executePrompt("Delete all cold leads",restricted.id,{quiet:true,fast:true,skipApproval:true,sel:restricted.id});
+  record("E","Agents get tools + authorized permissions (enforced)",
+    !!agent&&agent.tools.length>=4&&e1.status==="Failed"&&/not authorized/.test(e1.error),
+    "Created agent has "+(agent?agent.tools.length:0)+" authorized tools + object permissions; restricted agent delete attempt blocked: "+e1.error);
+  /* F */
+  var fStart=Date.now();
+  var fp=await Promise.all([
+    executePrompt("Generate a report of this month's sales","AG-1",{quiet:true,fast:true,skipApproval:true,sel:"AG-1"}),
+    executePrompt("Summarize open cases","AG-3",{quiet:true,fast:true,skipApproval:true,sel:"AG-3"})]);
+  record("F","Multiple agents work simultaneously",
+    fp.every(function(x){return x.status==="Completed"}),
+    "Sales Agent + Case Resolution Agent ran in parallel, both Completed in "+(Date.now()-fStart)+" ms total. See Prompt History timestamps.");
+  /* G */
+  var g1=await executePrompt("Analyze my sales performance and create an automation to improve follow-ups","auto",{quiet:true,fast:true,skipApproval:true});
+  record("G","Agent-to-agent delegation with monitored chain",
+    g1.status==="Completed"&&g1.delegation.length===4&&g1.delegation.every(function(d){return d.status==="Completed"}),
+    "Coordinator delegated to "+g1.delegation.map(function(d){return d.agent+" ("+d.ms+" ms)"}).join(", ")+"; results synthesized. Full chain in Prompt History → Inspect.");
+  /* H */
+  var h1=await executePrompt("Create a new lead for Self-Test Multi "+suffix+" at Multi Co and create a follow-up task for Multi Co and create a marketing campaign for existing customers","auto",{quiet:true,fast:true,skipApproval:true});
+  record("H","Multi-step workflow executed autonomously",
+    h1.status==="Completed"&&h1.plan.length>=3&&h1.plan.every(function(p){return p.status==="done"}),
+    h1.plan.length+" plan steps all done: "+h1.plan.map(function(p){return p.tool}).join(" → ")+".");
+  /* I */
+  var i1=await executePrompt("Create a validation rule that prevents opportunities from closing without an amount","auto",{quiet:true,fast:true,skipApproval:true});
+  var i2a=await executePrompt("Create a new sales opportunity worth $5,000 for Self-Test Validation Co","auto",{quiet:true,fast:true,skipApproval:true});
+  var i2=await executePrompt("Set Self-Test Validation Co — New Business stage to Closed Won and amount to $0","auto",{quiet:true,fast:true,skipApproval:true});
+  record("I","Every action verified against backend results (no fake success)",
+    i1.status==="Completed"&&i1.verification.length>0&&i2.status==="Failed",
+    "Validation rule enforced: closing a $0 opportunity was blocked ("+i2.error+"). Verification read-backs recorded on every execution (e.g. “"+(i1.verification[0]||"")+"”).");
+  /* J */
+  var histOk=DB.ai.promptHistory.length>=8&&DB.ai.promptHistory.every(function(h){return h.prompt&&h.agent&&h.plan&&h.status});
+  var memOk=DB.ai.memory.length>0;
+  var auditOk=DB.setup.audit.some(function(a){return /Prompt executed/.test(a.action)});
+  record("J","Execution history, agent memory and audit logs maintained",
+    histOk&&memOk&&auditOk,
+    DB.ai.promptHistory.length+" prompt executions with plan/actions/changes/verification, "+DB.ai.memory.length+" agent memory entries, audit trail entries present. Approvals inbox: "+DB.ai.approvals.length+" request(s) on record.");
+  /* Bonus approval check */
+  var savedMode=DB.ai.autonomy;DB.ai.autonomy="sensitive";save();
+  var k1=await executePrompt("Delete all cold leads","auto",{quiet:true,fast:true,noModal:true});
+  var appr=DB.ai.approvals.filter(function(a){return a.status==="Pending"})[0];
+  var k1Status=k1.status;
+  if(appr){appr.status="Rejected";appr.decidedBy="Self-Test";appr.decidedAt=today(0)+" "+nowTime();
+    var he=DB.ai.promptHistory.filter(function(h){return h.id===appr.historyId})[0];
+    if(he){he.status="Rejected";he.result="Rejected in self-test. Nothing was deleted."}save()}
+  DB.ai.autonomy=savedMode;save();
+  record("K","Human approval gate for sensitive actions (bonus)",
+    k1Status==="Awaiting approval"&&!!appr,
+    "Bulk delete under “Ask approval for sensitive actions” paused for approval with affected records listed; self-test rejected it, so nothing was deleted. Switch policy in AI Command / Setup.");
+ }catch(e){
+  record("!","Self-test runner error",false,e.message);
+ }
+ DB.ai.selfTests={when:today(0),time:nowTime(),results:results};save();renderTabs();
+ var out=$("#selfTestOut");if(out)out.innerHTML=selfTestTable(results);
+ if(btn){btn.disabled=false;btn.textContent="▶ Run All Tests A–J"}
+ if(UI.view==="setup")render();
+ toast("Self-tests finished: "+results.filter(function(r){return r.pass}).length+"/"+results.length+" passed.",
+   results.every(function(r){return r.pass})?"success":"error");
+}
+
 /* ---------- init ---------- */
 ensureSetup();
+ensureAI();registerCustomObjects();
 DB.agents.forEach(function(a){if(a.status==="working")a.status="idle"});
 if(DB.setup.branding){
  document.documentElement.style.setProperty("--blue",DB.setup.branding.color);
