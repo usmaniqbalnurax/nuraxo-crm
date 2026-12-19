@@ -427,6 +427,97 @@ html.density-compact .wrap [style*="margin-top:12px"],html.density-compact .wrap
 html.density-compact .wrap [style*="padding:14px"]{padding:12px!important}
 html.density-compact .wrap [style*="padding:18px"]{padding:13px!important}
 @media(max-width:680px){html.density-compact .lvtools .searchbox input{width:140px}html.density-compact .wrap{padding:8px}}
+/* ===== Nuraxo floating agent (chat + call) ===== */
+:root{--nx-bottom:calc(54px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#nxFab{position:fixed;right:16px;bottom:var(--nx-bottom);z-index:96;width:54px;height:54px;border-radius:50%;border:2px solid rgba(0,194,255,.75);padding:0;background:var(--navy);box-shadow:0 8px 24px rgba(0,10,77,.38);display:grid;place-items:center;transition:transform .15s ease}
+#nxFab:hover{transform:translateY(-2px)}
+#nxFab img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+#nxFab .nx-badge{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;border-radius:10px;background:#e0362c;color:#fff;font-size:11px;font-weight:800;display:none;place-items:center;padding:0 5px;border:2px solid #fff}
+#nxFab.working{animation:nxPulse 1.5s infinite}
+@keyframes nxPulse{0%{box-shadow:0 8px 24px rgba(0,10,77,.38),0 0 0 0 rgba(0,194,255,.55)}70%{box-shadow:0 8px 24px rgba(0,10,77,.38),0 0 0 13px rgba(0,194,255,0)}100%{box-shadow:0 8px 24px rgba(0,10,77,.38),0 0 0 0 rgba(0,194,255,0)}}
+#nxPanel{position:fixed;right:16px;bottom:calc(var(--nx-bottom) + 64px);z-index:97;width:min(392px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 150px));display:none;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 24px 60px rgba(0,10,77,.34);overflow:hidden}
+#nxPanel.open{display:flex}
+.nx-head{background:linear-gradient(90deg,var(--navy),var(--navy2) 60%,#0033cc);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex:none}
+.nx-head img{width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid rgba(0,194,255,.8);flex:none}
+.nx-head .nx-title{flex:1;min-width:0;line-height:1.2}
+.nx-head .nx-title b{font-size:14px;display:block}
+.nx-head .nx-title span{font-size:11.5px;color:#bcd6ff;display:flex;align-items:center;gap:5px}
+.nx-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block;flex:none}
+.nx-dot.busy{background:#fbbf24;animation:pulse 1.2s infinite}
+.nx-iconbtn{width:30px;height:30px;min-height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+.nx-iconbtn:hover{background:rgba(255,255,255,.28)}
+.nx-agentrow{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #e8edf4;background:#f7faff;flex:none}
+.nx-agentrow label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.nx-agentrow select{flex:1;min-width:0;height:30px;border:1px solid #b6c2d2;border-radius:5px;padding:0 7px;background:#fff}
+.nx-tabs{display:flex;flex:none;border-bottom:1px solid var(--line)}
+.nx-tabs button{flex:1;border:0;background:#fff;padding:9px 6px;font-weight:700;color:#44546a;border-bottom:3px solid transparent;display:flex;align-items:center;justify-content:center;gap:6px}
+.nx-tabs button.on{color:var(--navy);border-bottom-color:var(--blue);background:#f4f9ff}
+#nxLog{flex:1;overflow-y:auto;padding:11px 12px;background:#fbfcfe;min-height:150px}
+.nx-msg{margin-bottom:10px;line-height:1.5}
+.nx-msg .nx-who{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+.nx-msg .nx-bubble{background:#eef4fd;border:1px solid #dde8f7;border-radius:9px;padding:8px 11px;margin-top:3px;white-space:pre-wrap;word-break:break-word}
+.nx-msg.me .nx-bubble{background:#dceeff;border-color:#bcd9fb}
+.nx-msg .nx-bubble .nx-steps{margin-top:7px;border-top:1px dashed #c4d6ef;padding-top:6px}
+.nx-step{display:flex;gap:7px;align-items:flex-start;padding:3px 0;font-size:12.5px}
+.nx-step .nx-st-ic{width:18px;height:18px;border-radius:50%;background:#dbe7f7;color:var(--navy);display:grid;place-items:center;font-size:10.5px;font-weight:800;flex:none;margin-top:1px}
+.nx-step.done .nx-st-ic{background:var(--green);color:#fff}
+.nx-step.failed .nx-st-ic{background:var(--red);color:#fff}
+.nx-step .nx-tool{color:var(--mut);font-size:11px}
+.nx-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.nx-verify{margin-top:7px;background:#eaf7ee;border:1px solid #bfe6cc;border-radius:6px;padding:7px 9px;font-size:12.5px}
+.nx-pick{display:flex;width:100%;text-align:left;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin-top:6px}
+.nx-pick:hover{border-color:var(--blue);background:#f4f9ff}
+.nx-pick .nx-num{width:20px;height:20px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.nx-chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 2px;flex:none;background:#fbfcfe}
+.nx-chips button{border:1px solid #bcd3f2;background:#fff;color:var(--brand);border-radius:20px;padding:4px 11px;font-size:12px;font-weight:600;min-height:27px}
+.nx-chips button:hover{background:#eef5ff}
+.nx-composer{display:flex;gap:7px;padding:10px 12px;border-top:1px solid #e8edf4;flex:none;background:#fff;align-items:center}
+.nx-composer input{flex:1;min-width:0;height:36px;border:1px solid #b6c2d2;border-radius:18px;padding:0 13px;outline:none}
+.nx-composer input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,102,255,.15)}
+.nx-round{width:38px;height:38px;min-height:38px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;font-size:16px}
+.nx-send{background:var(--brand);color:#fff}
+.nx-send:hover{background:#01579b}
+.nx-mic{background:#eef4fd;color:var(--navy);border:1px solid #c4d6ef}
+.nx-mic.listening{background:#e0362c;color:#fff;border-color:#e0362c;animation:nxPulse 1.3s infinite}
+.nx-callbar{flex:none;border-top:1px solid #e8edf4;background:linear-gradient(180deg,#f4f9ff,#fff);padding:11px 12px;display:none}
+#nxPanel.call .nx-callbar{display:block}
+#nxPanel.call .nx-chips{display:none}
+.nx-calltop{display:flex;align-items:center;gap:12px}
+.nx-avatarwrap{position:relative;width:58px;height:58px;flex:none}
+.nx-avatarwrap img{width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid rgba(0,194,255,.8);display:block}
+.nx-avatarwrap.listening img,.nx-avatarwrap.speaking img{animation:nxPulse 1.4s infinite}
+.nx-callstatus{flex:1;min-width:0}
+.nx-callstatus b{font-size:14px;color:var(--navy);display:block}
+.nx-callstatus span{font-size:12px;color:var(--mut)}
+.nx-wave{display:flex;gap:3px;align-items:center;height:22px;margin-top:3px}
+.nx-wave i{width:4px;height:6px;border-radius:2px;background:#b9cdf0;display:block}
+.nx-wave.on i{background:var(--blue);animation:nxWave 0.9s ease-in-out infinite}
+.nx-wave i:nth-child(2){animation-delay:.12s}.nx-wave i:nth-child(3){animation-delay:.24s}.nx-wave i:nth-child(4){animation-delay:.36s}.nx-wave i:nth-child(5){animation-delay:.48s}.nx-wave i:nth-child(6){animation-delay:.6s}.nx-wave i:nth-child(7){animation-delay:.72s}
+@keyframes nxWave{0%,100%{height:6px}50%{height:20px}}
+#nxTranscript{min-height:20px;font-size:13px;color:var(--ink);margin:8px 0 2px;font-style:italic}
+#nxTranscript:empty{display:none}
+.nx-callbtns{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.nx-callbtns .btn{flex:1;min-width:104px}
+.nx-endcall{background:#e0362c;border-color:#e0362c;color:#fff}
+.nx-endcall:hover{background:#b91c1c}
+.nx-callopts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:#44546a}
+.nx-seg{display:inline-flex;border:1px solid #b6c2d2;border-radius:16px;overflow:hidden}
+.nx-seg button{border:0;background:#fff;padding:4px 11px;font-size:12px;font-weight:700;color:#44546a;min-height:26px}
+.nx-seg button.on{background:var(--navy);color:#fff}
+.nx-callopts select{max-width:150px;height:27px;border:1px solid #b6c2d2;border-radius:5px;background:#fff}
+.nx-callopts input[type=range]{width:74px}
+.nx-callopts label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.nx-unsupported{background:#fff7e6;border:1px solid #f2d492;border-radius:7px;padding:9px 11px;font-size:12.5px;line-height:1.55;margin-top:9px}
+.nx-clarify label.f{display:block;margin-top:8px}
+.nx-clarify label.f span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);margin-bottom:3px}
+.nx-clarify input,.nx-clarify select{width:100%;height:32px;border:1px solid #b6c2d2;border-radius:5px;padding:0 9px;background:#fff}
+@media(max-width:680px){
+ #nxFab{right:12px;width:50px;height:50px}
+ #nxPanel{right:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 140px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #nxFab.working,.nx-avatarwrap.listening img,.nx-avatarwrap.speaking img,.nx-mic.listening,.nx-wave.on i{animation:none}
+}
 </style>
 </head>
 <body>
@@ -464,6 +555,7 @@ html.density-compact .wrap [style*="padding:18px"]{padding:13px!important}
  <span style="flex:1"></span>
  <button data-util="command">✦ AI Command</button><button data-util="approvals">✓ Approvals<span class="badge-count" id="apprBadge" style="display:none">0</span></button><button data-util="mission">⬢ Mission Control</button>
 </div></footer>
+<div id="nxMount"></div>
 <script>
 "use strict";
 /* ================= Nuraxo CRM — Agentic CRM (FYP) ================= */
@@ -5372,6 +5464,735 @@ async function runSelfTests(){
    results.every(function(r){return r.pass})?"success":"error");
 }
 
+/* ================= Nuraxo floating agent — Chat Agent + Call Agent =================
+   Small Nuraxo logo bottom-right on every screen. Chat tab = mini AI Command
+   Center. Call tab = real voice conversation (Web Speech API): speak or type
+   anything — open records by name, navigate clouds, run every prompt
+   operation through the same executePrompt engine, approve/reject by voice. */
+var NX={open:false,tab:"chat",busy:false,pick:null,clarify:null,offerCreate:null,
+ callActive:false,listening:false,speaking:false,rec:null,recWanted:false,
+ callStart:0,timerInt:null,lastEntry:null,
+ prefs:{lang:"en-US",voiceURI:"",rate:1,muted:false,continuous:true,agentSel:"auto",tab:"chat"}};
+try{var nxRaw=localStorage.getItem("nuraxo-agent-ui");if(nxRaw)Object.assign(NX.prefs,JSON.parse(nxRaw))}catch(e){}
+NX.tab=NX.prefs.tab==="call"?"call":"chat";
+function nxSavePrefs(){try{localStorage.setItem("nuraxo-agent-ui",JSON.stringify(NX.prefs))}catch(e){}}
+function nxIcon(){var l=document.querySelector('link[rel="icon"][sizes="192x192"]')||document.querySelector('link[rel="apple-touch-icon"]')||document.querySelector('link[rel="icon"]');return l?l.href:""}
+function nxSR(){return window.SpeechRecognition||window.webkitSpeechRecognition||null}
+function nxEsc(s){return esc(s)}
+
+function initNuraxoAgent(){
+ if(document.getElementById("nxFab"))return;
+ var icon=nxIcon();
+ var root=document.createElement("div");root.id="nxRoot";
+ root.innerHTML=
+  '<button id="nxFab" aria-label="Open Nuraxo Agent — chat or call" title="Nuraxo Agent — chat or call">'
+  +'<img src="'+icon+'" alt="Nuraxo"><span class="nx-badge" id="nxBadge">0</span></button>'
+  +'<section id="nxPanel" role="dialog" aria-label="Nuraxo Agent">'
+  +'<div class="nx-head"><img src="'+icon+'" alt="">'
+  +'<div class="nx-title"><b>Nuraxo Agent</b><span><i class="nx-dot" id="nxDot"></i><span id="nxHeadStatus">Ready — bol kar ya likh kar kaam karwao</span></span></div>'
+  +'<button class="nx-iconbtn" id="nxFullBtn" title="Open full AI Command Center" aria-label="Open full AI Command Center">⤢</button>'
+  +'<button class="nx-iconbtn" id="nxCloseBtn" title="Minimize" aria-label="Minimize Nuraxo Agent">—</button></div>'
+  +'<div class="nx-agentrow"><label for="nxAgentSel">Agent</label><select id="nxAgentSel" aria-label="Choose agent"></select></div>'
+  +'<div class="nx-tabs" role="tablist">'
+  +'<button id="nxTabChat" role="tab">💬 Chat Agent</button>'
+  +'<button id="nxTabCall" role="tab">📞 Call Agent</button></div>'
+  +'<div id="nxLog" aria-live="polite"></div>'
+  +'<div class="nx-chips" id="nxChips"></div>'
+  +'<div class="nx-callbar" id="nxCallBar">'
+  +'<div class="nx-calltop"><div class="nx-avatarwrap" id="nxAvatarWrap"><img src="'+icon+'" alt="Nuraxo"></div>'
+  +'<div class="nx-callstatus"><b id="nxCallState">Call Agent ready</b><span id="nxCallSub">Start the call, then just speak — “Open lead Sarah Mitchell”, “hot leads dikhao”…</span>'
+  +'<div class="nx-wave" id="nxWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>'
+  +'<span class="mut small" id="nxTimer"></span></div>'
+  +'<div id="nxTranscript"></div>'
+  +'<div id="nxCallNotice"></div>'
+  +'<div class="nx-callbtns">'
+  +'<button class="btn primary" id="nxStartCall">📞 Start Call</button>'
+  +'<button class="btn" id="nxMicBtn" style="display:none">🎙 Tap to Talk</button>'
+  +'<button class="btn nx-endcall" id="nxEndCall" style="display:none">End Call</button></div>'
+  +'<div class="nx-callopts">'
+  +'<span class="nx-seg" role="group" aria-label="Voice language"><button id="nxLangEn">English</button><button id="nxLangUr">اردو / Roman</button></span>'
+  +'<label>Voice <select id="nxVoiceSel" aria-label="Voice"></select></label>'
+  +'<label>Speed <input type="range" id="nxRate" min="0.7" max="1.4" step="0.05" aria-label="Speech speed"></label>'
+  +'<label><input type="checkbox" id="nxMute"> Mute replies</label>'
+  +'<label><input type="checkbox" id="nxContinuous"> Keep listening</label>'
+  +'</div></div>'
+  +'<div class="nx-composer">'
+  +'<button class="nx-round nx-mic" id="nxComposerMic" title="Speak a command" aria-label="Speak a command">🎙</button>'
+  +'<input type="text" id="nxInput" placeholder="Bol kar ya likh kar kaam karwao… e.g. Open lead Sarah Mitchell" aria-label="Instruction for Nuraxo Agent" autocomplete="off">'
+  +'<button class="nx-round nx-send" id="nxSend" title="Send" aria-label="Send">➤</button>'
+  +'</div></section>';
+ document.body.appendChild(root);
+ nxRefreshAgents();nxRenderChips();nxApplyPrefs();nxSetTab(NX.tab,true);
+ $("#nxFab").onclick=function(){nxToggle(!NX.open)};
+ $("#nxCloseBtn").onclick=function(){nxToggle(false)};
+ $("#nxFullBtn").onclick=function(){nxToggle(false);openCommand()};
+ $("#nxTabChat").onclick=function(){nxSetTab("chat")};
+ $("#nxTabCall").onclick=function(){nxSetTab("call")};
+ $("#nxAgentSel").onchange=function(){NX.prefs.agentSel=this.value;nxSavePrefs()};
+ $("#nxSend").onclick=function(){nxSubmitTyped()};
+ $("#nxInput").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();nxSubmitTyped()}});
+ $("#nxComposerMic").onclick=function(){nxSetTab("call");if(!NX.callActive)nxStartCall();else nxBargeIn()};
+ $("#nxStartCall").onclick=function(){nxStartCall()};
+ $("#nxEndCall").onclick=function(){nxEndCall(true)};
+ $("#nxMicBtn").onclick=function(){nxBargeIn()};
+ $("#nxAvatarWrap").onclick=function(){if(NX.callActive)nxBargeIn()};
+ $("#nxLangEn").onclick=function(){nxSetLang("en-US")};
+ $("#nxLangUr").onclick=function(){nxSetLang("ur-PK")};
+ $("#nxVoiceSel").onchange=function(){NX.prefs.voiceURI=this.value;nxSavePrefs()};
+ $("#nxRate").oninput=function(){NX.prefs.rate=parseFloat(this.value)||1;nxSavePrefs()};
+ $("#nxMute").onchange=function(){NX.prefs.muted=this.checked;nxSavePrefs();if(this.checked&&window.speechSynthesis)speechSynthesis.cancel()};
+ $("#nxContinuous").onchange=function(){NX.prefs.continuous=this.checked;nxSavePrefs()};
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&NX.open)nxToggle(false)});
+ if(window.speechSynthesis){nxLoadVoices();if(speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=nxLoadVoices}
+ nxAgentMsg("Assalam-o-Alaikum! Main Nuraxo hoon. Chat mein likho ya Call Agent se bol kar kaam karwao — lead kholna, hot leads, case banana, report, automation, sab kuch yahin se ho jayega.");
+ setInterval(nxBadgeTick,1800);nxBadgeTick();
+}
+function nxRefreshAgents(){
+ var sel=$("#nxAgentSel");if(!sel)return;
+ sel.innerHTML='<option value="auto">✦ Auto — Coordinator (best agent khud chunta hai)</option>'
+  +DB.agents.map(function(a){return '<option value="'+a.id+'"'+(a.enabled?"":" disabled")+'>'+nxEsc(a.name)+' · '+nxEsc(a.cloud)+'</option>'}).join("");
+ sel.value=NX.prefs.agentSel||"auto";if(sel.selectedIndex<0)sel.value="auto";
+}
+function nxRenderChips(){
+ var firstLead=(DB.leads[0]||{}).name||"Sarah Mitchell";
+ var chips=[
+  {label:"Open lead "+firstLead,prompt:"Open lead "+firstLead},
+  {label:"Show hot leads",prompt:"Show hot leads"},
+  {label:"Create a case",prompt:"Create a support case for a login issue"},
+  {label:"Today's sales report",prompt:"Generate report of this month's sales"},
+  {label:"Sales Cloud kholo",prompt:"Sales Cloud kholo"}];
+ $("#nxChips").innerHTML=chips.map(function(c,i){return '<button data-i="'+i+'">'+nxEsc(c.label)+'</button>'}).join("");
+ $$("#nxChips button").forEach(function(b){b.onclick=function(){nxHandle(chips[+b.dataset.i].prompt,"chat")}});
+}
+function nxApplyPrefs(){
+ $("#nxRate").value=NX.prefs.rate;$("#nxMute").checked=!!NX.prefs.muted;
+ $("#nxContinuous").checked=NX.prefs.continuous!==false;nxSetLang(NX.prefs.lang||"en-US",true);
+ if(!nxSR()){
+  $("#nxCallNotice").innerHTML='<div class="nx-unsupported"><b>Voice listening is not supported in this browser.</b> '
+   +'Call Agent ke liye Chrome ya Edge use karo (mic permission ke saath). '
+   +'Tab tak neeche likh kar har kaam yahin se ho jayega — replies bol kar bhi sun sakte ho.</div>';
+  $("#nxStartCall").textContent="📞 Start Call (voice replies)";
+ }
+}
+function nxSetLang(lang,quiet){
+ NX.prefs.lang=lang;nxSavePrefs();
+ $("#nxLangEn").className=lang==="en-US"?"on":"";$("#nxLangUr").className=lang==="ur-PK"?"on":"";
+ nxLoadVoices();
+ if(NX.rec)NX.rec.lang=lang;
+ if(!quiet)nxSetHeadStatus(lang==="ur-PK"?"Urdu / Roman Urdu sun raha hoon":"Listening in English");
+}
+function nxLoadVoices(){
+ var sel=$("#nxVoiceSel");if(!sel||!window.speechSynthesis)return;
+ var voices=speechSynthesis.getVoices()||[];
+ var pref=NX.prefs.lang==="ur-PK"?["ur","hi"]:["en"];
+ var sorted=voices.slice().sort(function(a,b){
+  var sa=pref.some(function(p){return a.lang.toLowerCase().indexOf(p)===0})?0:1;
+  var sb=pref.some(function(p){return b.lang.toLowerCase().indexOf(p)===0})?0:1;
+  return sa-sb});
+ sel.innerHTML='<option value="">Auto voice</option>'+sorted.map(function(v){
+  return '<option value="'+nxEsc(v.voiceURI)+'">'+nxEsc(v.name)+' ('+nxEsc(v.lang)+')</option>'}).join("");
+ sel.value=NX.prefs.voiceURI||"";if(sel.selectedIndex<0)sel.value="";
+}
+function nxToggle(open){
+ NX.open=open;$("#nxPanel").className=open?("open"+(NX.tab==="call"?" call":"")):"";
+ $("#nxFab").title=open?"Minimize Nuraxo Agent":"Nuraxo Agent — chat or call";
+ if(open){nxRefreshAgents();nxBadgeTick();var i=$("#nxInput");if(i&&NX.tab==="chat")setTimeout(function(){i.focus()},60);nxScrollLog()}
+}
+function nxSetTab(tab,quiet){
+ NX.tab=tab;NX.prefs.tab=tab;nxSavePrefs();
+ $("#nxTabChat").className=tab==="chat"?"on":"";$("#nxTabCall").className=tab==="call"?"on":"";
+ var p=$("#nxPanel");if(p&&NX.open)p.className="open"+(tab==="call"?" call":"");
+ if(!quiet&&tab==="chat"){var i=$("#nxInput");if(i)setTimeout(function(){i.focus()},60)}
+ nxScrollLog();
+}
+function nxSetHeadStatus(t,busy){
+ var s=$("#nxHeadStatus");if(s)s.textContent=t;
+ var d=$("#nxDot");if(d)d.className="nx-dot"+(busy?" busy":"");
+}
+function nxBadgeTick(){
+ var fab=$("#nxFab");if(!fab)return;
+ var pend=(DB.ai&&DB.ai.approvals)?DB.ai.approvals.filter(function(a){return a.status==="Pending"}).length:0;
+ var working=DB.agents.some(function(a){return a.status==="working"})||NX.busy||NX.listening;
+ var badge=$("#nxBadge");
+ badge.textContent=pend;badge.style.display=pend?"grid":"none";
+ fab.className=working||pend?"working":"";
+ fab.title=pend?pend+" approval(s) pending — Nuraxo Agent":"Nuraxo Agent — chat or call";
+}
+function nxScrollLog(){var l=$("#nxLog");if(l)l.scrollTop=l.scrollHeight}
+function nxMsg(who,html,me){
+ var log=$("#nxLog");if(!log)return null;
+ var div=document.createElement("div");div.className="nx-msg"+(me?" me":"");
+ div.innerHTML='<div class="nx-who">'+nxEsc(who)+'</div><div class="nx-bubble">'+html+'</div>';
+ log.appendChild(div);nxScrollLog();return div;
+}
+function nxUserMsg(text,source){nxMsg(source==="voice"?"You 🎙":"You",nxEsc(text),true)}
+function nxAgentMsg(text,extraHTML){return nxMsg("Nuraxo",nxEsc(text)+(extraHTML||""))}
+function nxSubmitTyped(){
+ var i=$("#nxInput");var t=i.value.trim();if(!t)return;i.value="";
+ nxHandle(t,NX.tab==="call"?"call-typed":"chat");
+}
+
+/* ---------- voice: speak + listen ---------- */
+function nxShortForSpeech(text){
+ var t=String(text||"").replace(/\s+/g," ").trim();
+ if(t.length<=190)return t;
+ var cut=t.slice(0,190);var dot=cut.lastIndexOf(". ");
+ return (dot>70?cut.slice(0,dot+1):cut+"…");
+}
+function nxSpeak(text,after){
+ var done=function(){NX.speaking=false;nxCallUI();if(after)after()};
+ if(NX.prefs.muted||!window.speechSynthesis||!text){done();return}
+ try{
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(nxShortForSpeech(text));
+  u.lang=NX.prefs.lang;u.rate=NX.prefs.rate||1;
+  var voices=speechSynthesis.getVoices()||[];
+  var v=voices.filter(function(x){return x.voiceURI===NX.prefs.voiceURI})[0]
+   ||voices.filter(function(x){return x.lang.toLowerCase().indexOf(NX.prefs.lang.slice(0,2))===0})[0];
+  if(v)u.voice=v;
+  NX.speaking=true;nxCallUI();
+  u.onend=done;u.onerror=done;
+  speechSynthesis.speak(u);
+ }catch(e){done()}
+}
+function nxMaybeSpeak(text,source){
+ if(source==="voice"||NX.callActive){
+  nxSpeak(text,function(){if(NX.callActive&&NX.prefs.continuous)nxStartListen()});
+ }
+}
+function nxCallUI(){
+ var state=$("#nxCallState"),sub=$("#nxCallSub"),wave=$("#nxWave"),wrap=$("#nxAvatarWrap");
+ if(!state)return;
+ var label,detail;
+ if(!NX.callActive){label="Call Agent ready";detail="Start the call, then just speak — “Open lead Sarah Mitchell”, “hot leads dikhao”…"}
+ else if(NX.listening){label="🎙 Listening…";detail="Boliye — main sun raha hoon. Kaam boltay hi ho jayega."}
+ else if(NX.busy){label="⏳ Thinking / working…";detail="Agent kaam kar raha hai, steps upar live nazar aa rahe hain."}
+ else if(NX.speaking){label="🔊 Speaking…";detail="Rokna ho to mic ya Nuraxo par tap karo (barge-in)."}
+ else{label="Call connected";detail=NX.prefs.continuous?"Agla command boliye.":"Tap to Talk dabaa kar boliye."}
+ state.textContent=label;sub.textContent=detail;
+ wave.className="nx-wave"+((NX.listening||NX.speaking)?" on":"");
+ wrap.className="nx-avatarwrap"+(NX.listening?" listening":NX.speaking?" speaking":"");
+ $("#nxStartCall").style.display=NX.callActive?"none":"";
+ $("#nxEndCall").style.display=NX.callActive?"":"none";
+ $("#nxMicBtn").style.display=NX.callActive?"":"none";
+ $("#nxMicBtn").textContent=NX.listening?"🎙 Listening… (tap to stop)":NX.speaking?"🎙 Interrupt & Talk":"🎙 Tap to Talk";
+ $("#nxComposerMic").className="nx-round nx-mic"+(NX.listening?" listening":"");
+ nxSetHeadStatus(NX.callActive?label.replace(/^[^\w]+/,""):"Ready — bol kar ya likh kar kaam karwao",NX.busy||NX.listening);
+ nxBadgeTick();
+}
+function nxStartCall(){
+ NX.callActive=true;NX.callStart=Date.now();
+ clearInterval(NX.timerInt);
+ NX.timerInt=setInterval(function(){
+  var s=Math.floor((Date.now()-NX.callStart)/1000);
+  var el=$("#nxTimer");if(el)el.textContent=Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
+ },500);
+ nxCallUI();
+ var greet=NX.prefs.lang==="ur-PK"
+  ?"Assalam-o-Alaikum, main Nuraxo hoon. Boliye, kya kaam karna hai? Lead kholna hai, report chahiye, ya kuch banana hai?"
+  :"Assalam-o-Alaikum, Nuraxo here. Tell me what to do — open a lead, show hot leads, create a case, anything.";
+ nxAgentMsg(greet);
+ if(!nxSR()){
+  nxAgentMsg("Is browser mein mic listening available nahi hai — Chrome ya Edge mein call bilkul voice se chalegi. Yahan neeche likh kar command do, main bol kar jawab dunga.");
+  nxSpeak(greet);return;
+ }
+ nxSpeak(greet,function(){if(NX.callActive)nxStartListen()});
+}
+function nxEndCall(announce){
+ NX.callActive=false;NX.recWanted=false;
+ nxStopListen();
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ NX.speaking=false;clearInterval(NX.timerInt);
+ var el=$("#nxTimer");if(el)el.textContent="";
+ var tr=$("#nxTranscript");if(tr)tr.textContent="";
+ nxCallUI();
+ if(announce)nxAgentMsg("Call ended. Chat mein likh kar ya dobara call karke kaam jaari rakh sakte ho.");
+}
+function nxBargeIn(){
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ NX.speaking=false;
+ if(NX.listening){NX.recWanted=false;nxStopListen();nxCallUI();return}
+ nxStartListen();
+}
+function nxStartListen(){
+ var SR=nxSR();
+ if(!SR){nxAgentMsg("Voice listening is not supported in this browser — please use Chrome or Edge for the Call Agent. Typed commands still work below.");return}
+ if(NX.listening)return;
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ NX.speaking=false;
+ var rec=new SR();
+ rec.lang=NX.prefs.lang;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ NX.rec=rec;NX.recWanted=true;
+ var finalText="";
+ rec.onstart=function(){NX.listening=true;nxCallUI()};
+ rec.onresult=function(e){
+  var interim="";
+  for(var i=e.resultIndex;i<e.results.length;i++){
+   if(e.results[i].isFinal)finalText+=e.results[i][0].transcript;
+   else interim+=e.results[i][0].transcript;
+  }
+  var tr=$("#nxTranscript");
+  if(tr)tr.textContent="“"+(finalText||interim)+"”";
+ };
+ rec.onerror=function(e){
+  NX.listening=false;
+  if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+   NX.recWanted=false;
+   nxAgentMsg("Mic permission nahi mili. Browser ki address bar se microphone allow karo, phir Start Call dabao. Tab tak likh kar command de sakte ho.");
+   nxSpeak("Microphone permission is blocked. Please allow the mic, or type your command.");
+  }else if(e.error==="network"){
+   nxAgentMsg("Voice service tak network nahi pohoncha. Dobara try karo ya likh kar command do.");
+  }
+  nxCallUI();
+ };
+ rec.onend=function(){
+  NX.listening=false;nxCallUI();
+  var said=finalText.trim();
+  if(said){nxHandle(said,"voice");return}
+  if(NX.callActive&&NX.recWanted&&NX.prefs.continuous&&!NX.busy&&!NX.speaking){
+   setTimeout(function(){if(NX.callActive&&NX.recWanted&&!NX.listening&&!NX.busy)nxStartListen()},450);
+  }
+ };
+ try{rec.start()}catch(e){NX.listening=false;nxCallUI()}
+}
+function nxStopListen(){
+ NX.recWanted=false;
+ if(NX.rec){try{NX.rec.onend=null;NX.rec.stop()}catch(e){}NX.rec=null}
+ NX.listening=false;
+}
+
+/* ---------- record finding by name ---------- */
+var NX_TYPES={lead:"leads",leads:"leads",account:"accounts",accounts:"accounts",customer:"accounts",company:"accounts",
+ contact:"contacts",contacts:"contacts",opportunity:"opportunities",opportunities:"opportunities",deal:"opportunities",
+ case:"cases",cases:"cases",ticket:"cases",campaign:"campaigns",campaigns:"campaigns",task:"tasks",tasks:"tasks",
+ article:"knowledge",knowledge:"knowledge"};
+function nxScoreMatch(name,q){
+ name=name.toLowerCase();q=q.toLowerCase().trim();
+ if(!q)return 0;
+ if(name===q)return 100;
+ if(name.indexOf(q)===0)return 88;
+ if(name.indexOf(q)>-1)return 76;
+ var words=q.split(/\W+/).filter(function(w){return w.length>1});
+ if(words.length&&words.every(function(w){return name.indexOf(w)>-1}))return 68;
+ var hit=words.filter(function(w){return name.indexOf(w)>-1}).length;
+ if(hit&&hit>=Math.ceil(words.length/2))return 45+hit*5;
+ return 0;
+}
+function nxFindMatches(type,name){
+ var types=type?[type]:["leads","accounts","contacts","opportunities","cases","campaigns","tasks","knowledge"];
+ var out=[];
+ types.forEach(function(t){
+  (DB[t]||[]).forEach(function(r){
+   var s=Math.max(nxScoreMatch(recName(t,r),name),
+     r.company?nxScoreMatch(r.company,name)-8:0,
+     r.account?nxScoreMatch(r.account,name)-8:0);
+   if(r.id.toLowerCase()===String(name).trim().toLowerCase())s=100;
+   if(s>=50)out.push({type:t,rec:r,score:s});
+  });
+ });
+ out.sort(function(a,b){return b.score-a.score});
+ return out;
+}
+function nxOpenRecord(type,rec,source){
+ NX.pick=null;NX.offerCreate=null;
+ openRec(type,rec.id);
+ var label=META[type].singular+" “"+recName(type,rec)+"” ("+rec.id+") khol diya hai.";
+ nxAgentMsg(label);
+ nxMaybeSpeak(label,source);
+}
+function nxOfferPick(matches,source,spokenIntro){
+ NX.pick=matches.slice(0,6);
+ var html=NX.pick.map(function(m,i){
+  return '<button class="nx-pick" data-i="'+i+'"><span class="nx-num">'+(i+1)+'</span>'+objIcon(m.type,"sm")
+   +'<span style="flex:1"><b>'+nxEsc(recName(m.type,m.rec))+'</b><br><span class="mut small">'
+   +nxEsc(META[m.type].singular)+' · '+nxEsc(m.rec.id)
+   +(m.rec.company?' · '+nxEsc(m.rec.company):"")+(m.rec.account?' · '+nxEsc(m.rec.account):"")
+   +'</span></span><span>›</span></button>'}).join("");
+ var div=nxAgentMsg(spokenIntro+" Bol kar number batao (\"first one\" / \"pehla wala\") ya click karo:",html);
+ $$(".nx-pick",div).forEach(function(b){
+  b.onclick=function(){var m=NX.pick[+b.dataset.i];if(m)nxOpenRecord(m.type,m.rec,"chat")};
+ });
+ nxMaybeSpeak(spokenIntro+" "+NX.pick.map(function(m,i){
+  return (i+1)+": "+recName(m.type,m.rec)+", "+META[m.type].singular}).join(". ")
+  +". Say the number, or tap one.",source);
+}
+function nxTryOpen(type,name,source){
+ name=String(name||"").trim().replace(/[?.!,]+$/,"");
+ if(!name||/^(this|that|it|the|ye|yeh|wo|woh)$/i.test(name)){
+  if(UI.record&&(!type||UI.record.type===type)){
+   var cur=findRec(UI.record.type,UI.record.id);
+   var msg="Ye "+META[UI.record.type].singular.toLowerCase()+" pehle se khula hai: "+(cur?recName(UI.record.type,cur):"")+".";
+   nxAgentMsg(msg);nxMaybeSpeak(msg,source);return true;
+  }
+  var recent=(DB[type||"leads"]||[]).slice(0,5).map(function(r){return{type:type||"leads",rec:r,score:0}});
+  if(recent.length){nxOfferPick(recent,source,"Kaunsi "+(type?META[type].singular.toLowerCase():"record")+" kholun? Ye recent hain:");return true}
+  nxAgentMsg("Naam batao — maslan “Open lead Sarah Mitchell”.");return true;
+ }
+ var matches=nxFindMatches(type,name);
+ if(matches.length===1||(matches.length>1&&matches[0].score===100&&matches[1].score<100)){
+  nxOpenRecord(matches[0].type,matches[0].rec,source);return true;
+ }
+ if(matches.length>1){
+  nxOfferPick(matches,source,"“"+name+"” se "+matches.length+" records milay.");return true;
+ }
+ NX.offerCreate={type:type||"leads",name:name};
+ var notFound="“"+name+"” naam ki "+(type?META[type].singular.toLowerCase():"record")+" nahi mili. "
+  +"Kaho “bana do” to main isi naam ki "+(type?META[type].singular.toLowerCase():"lead")+" bana dunga, ya sahi naam batao.";
+ var div=nxAgentMsg(notFound,'<div class="nx-links"><button class="btn sm primary" id="nxCreateOffer">+ Create “'+nxEsc(name)+'”</button></div>');
+ var btn=$("#nxCreateOffer",div);
+ if(btn)btn.onclick=function(){nxCreateOffered(source)};
+ nxMaybeSpeak(notFound,source);
+ return true;
+}
+function nxCreateOffered(source){
+ var o=NX.offerCreate;if(!o)return;NX.offerCreate=null;
+ var sing=META[o.type].singular.toLowerCase();
+ return nxExecute("Create a new "+sing+" for "+o.name,NX.prefs.agentSel,source);
+}
+
+/* ---------- navigation by voice/text ---------- */
+function nxNavTargets(){
+ return [
+  {re:/\b(sales cloud|sales app)\b/,fn:function(){switchApp("Sales")},label:"Sales Cloud khol diya."},
+  {re:/\b(service cloud|service app)\b/,fn:function(){switchApp("Service")},label:"Service Cloud khol diya."},
+  {re:/\b(marketing cloud|marketing app)\b/,fn:function(){switchApp("Marketing")},label:"Marketing Cloud khol diya."},
+  {re:/\b(agent studio|agents? (page|tab|list)|training center)\b/,fn:function(){switchApp("Agent Studio")},label:"Agent Studio khol diya — agents aur Training Center yahin hain."},
+  {re:/\b(flow builder|flows?)\b/,fn:function(){setupGo("flows")},label:"Flow Builder khol diya."},
+  {re:/\b(web[- ]?to[- ]?lead)\b/,fn:function(){setupGo("webtolead")},label:"Web-to-Lead setup khol diya."},
+  {re:/\b(web[- ]?to[- ]?case)\b/,fn:function(){setupGo("webtocase")},label:"Web-to-Case setup khol diya."},
+  {re:/\b(integrations?|whatsapp|make\.com)\b/,fn:function(){setupGo("integrations")},label:"Integrations Hub khol diya."},
+  {re:/\b(setup|admin|settings)\b/,fn:function(){go("setup")},label:"Setup khol diya."},
+  {re:/\b(ai command|command center)\b/,fn:function(){openCommand()},label:"AI Command Center khol diya."},
+  {re:/\b(prompt history|history)\b/,fn:function(){go("prompthistory")},label:"Prompt History khol di."},
+  {re:/\b(approvals? inbox|approvals?)\b/,fn:function(){go("approvals")},label:"Approvals Inbox khol diya."},
+  {re:/\b(dashboards?)\b/,fn:function(){go("dashboards")},label:"Dashboards khol diye."},
+  {re:/\b(reports?)\b/,fn:function(){go("reports")},label:"Reports khol diye."},
+  {re:/\b(journeys?)\b/,fn:function(){go("journeys")},label:"Journeys khol diye."},
+  {re:/\b(segments?)\b/,fn:function(){go("segments")},label:"Segments khol diye."},
+  {re:/\b(knowledge|articles?)\b/,fn:function(){go("knowledge")},label:"Knowledge base khol diya."},
+  {re:/\b(home|dashboard home)\b/,fn:function(){go("home")},label:"Home khol diya."},
+  {re:/\b(leads list|all leads|leads)\b/,fn:function(){go("leads")},label:"Leads list khol di."},
+  {re:/\b(accounts list|all accounts|accounts)\b/,fn:function(){go("accounts")},label:"Accounts list khol di."},
+  {re:/\b(contacts list|all contacts|contacts)\b/,fn:function(){go("contacts")},label:"Contacts list khol di."},
+  {re:/\b(opportunities|pipeline|deals)\b/,fn:function(){go("opportunities")},label:"Opportunities pipeline khol di."},
+  {re:/\b(cases list|all cases|cases)\b/,fn:function(){go("cases")},label:"Cases list khol di."},
+  {re:/\b(campaigns list|all campaigns|campaigns)\b/,fn:function(){go("campaigns")},label:"Campaigns list khol di."},
+  {re:/\b(tasks list|all tasks|tasks)\b/,fn:function(){go("tasks")},label:"Tasks list khol di."}
+ ];
+}
+function nxTryNav(text,source){
+ var low=" "+text.toLowerCase().replace(/[?.!,]+$/,"")+" ";
+ if(!/\b(open|go to|show|view|kholo|khol do|dikhao|le chalo|jao)\b/.test(low))return false;
+ if(/\b(create|banao|bana do|assign|update|delete|send|bhejo)\b/.test(low))return false;
+ if(/\b(hot|warm|cold|unassigned|overdue)\b/.test(low))return false;
+ if(/\breport\b/.test(low)&&/\b(sales|month|today|aaj|mahine|pipeline)\b/.test(low))return false;
+ var targets=nxNavTargets();
+ for(var i=0;i<targets.length;i++){
+  if(targets[i].re.test(low)){
+   targets[i].fn();
+   nxAgentMsg(targets[i].label);
+   nxMaybeSpeak(targets[i].label,source);
+   return true;
+  }
+ }
+ return false;
+}
+
+/* ---------- agent delegation prefix ---------- */
+function nxAgentFromText(frag){
+ var f=frag.toLowerCase().trim();
+ var found=DB.agents.filter(function(a){
+  var n=a.name.toLowerCase();
+  return f===n||f===n.replace("nuraxo ","")||n.indexOf(f)>-1&&f.length>4;
+ })[0];
+ if(found)return found;
+ var alias={"sales agent":"AG-1","lead agent":"AG-2","qualification agent":"AG-2","lead qualification agent":"AG-2",
+  "case agent":"AG-3","service agent":"AG-4","campaign agent":"AG-5","marketing agent":"AG-6"};
+ return alias[f]?findAgent(alias[f]):null;
+}
+function nxTryAgentPrefix(text){
+ var m=text.match(/^(.+?)\s+ko\s+(?:bolo|kaho|keh do|batao)\s+(.+)$/i)
+  ||text.match(/^(?:ask|tell)\s+(.+?)\s+to\s+(.+)$/i)
+  ||text.match(/^(.+?)\s+se\s+(.+?)\s+(?:karwao|karwa do)$/i);
+ if(!m)return null;
+ var agent=nxAgentFromText(m[1]);
+ if(!agent)return null;
+ var task=m[2].trim().replace(/\s+(kare|kar de|kar do|karo)$/i,"");
+ return{agent:agent,task:task};
+}
+
+/* ---------- execution through the real AI Command engine ---------- */
+function nxStepsHTML(entry){
+ if(!entry||!entry.plan||!entry.plan.length)return "";
+ return '<div class="nx-steps">'+entry.plan.map(function(p,i){
+  return '<div class="nx-step '+p.status+'"><span class="nx-st-ic">'
+   +(p.status==="done"?"✓":p.status==="failed"?"✗":p.status==="running"?"…":(i+1))+'</span>'
+   +'<span style="flex:1"><b>'+nxEsc(p.desc)+'</b> <span class="nx-tool">· '+nxEsc(p.tool)+(p.sensitive?" · sensitive":"")+'</span></span></div>';
+ }).join("")+'</div>';
+}
+function nxEntryHTML(entry){
+ var html="";
+ if(entry.status==="Completed")html+='<b>✓ Done & verified</b> · '+nxEsc(entry.intent)+' · '+nxEsc(entry.agent);
+ else if(entry.status==="Awaiting approval")html+='<b>⏸ Approval chahiye</b> · '+nxEsc(entry.intent);
+ else if(entry.status==="Needs clarification")html+='<b>✦ Ek cheez confirm kar do</b>';
+ else if(entry.status==="Rejected")html+='<b>Rejected</b>';
+ else html+='<b>'+nxEsc(entry.status)+'</b> · '+nxEsc(entry.intent||"");
+ if(entry.result)html+='<div style="margin-top:5px">'+nxEsc(entry.result)+'</div>';
+ html+=nxStepsHTML(entry);
+ if(entry.verification&&entry.verification.length)
+  html+='<div class="nx-verify">'+entry.verification.map(function(v){return "✓ "+nxEsc(v)}).join("<br>")+'</div>';
+ if(entry.links&&entry.links.length)
+  html+='<div class="nx-links">'+entry.links.map(function(l,i){
+   return '<button class="btn sm" data-nxlink="'+i+'">↗ '+nxEsc(l.label)+'</button>'}).join("")+'</div>';
+ return html;
+}
+function nxBindEntryLinks(div,entry){
+ $$("[data-nxlink]",div).forEach(function(b){
+  b.onclick=function(){
+   var l=entry.links[+b.dataset.nxlink];if(!l)return;
+   if(l.type&&l.id){openRec(l.type,l.id);return}
+   if(l.view==="setup"){go("setup");setTimeout(function(){setupGo(l.setup||"home");if(l.flowId)setTimeout(function(){openFlow(l.flowId)},80)},60);return}
+   if(l.view)go(l.view);
+  };
+ });
+}
+async function nxExecute(text,sel,source,opts){
+ opts=opts||{};
+ NX.busy=true;nxCallUI();
+ var div=nxMsg("Nuraxo",'<span class="mut">Samajh gaya — kaam shuru kar raha hoon…</span>');
+ var bubble=div.querySelector(".nx-bubble");
+ var poll=setInterval(function(){
+  var run=UI.cmd&&UI.cmd.run;
+  if(run&&run.entry&&run.entry.prompt===text&&run.entry.plan&&run.entry.plan.length){
+   bubble.innerHTML='<b>'+nxEsc(run.entry.intent)+'</b> · '+nxEsc(run.entry.agent)+' kaam kar raha hai…'+nxStepsHTML(run.entry);
+   nxScrollLog();
+  }
+ },220);
+ var entry=null;
+ try{
+  entry=await executePrompt(text,sel,Object.assign({sel:sel,quiet:true,source:"nuraxo-agent"},opts));
+ }catch(e){
+  bubble.innerHTML='<b>Masla ho gaya:</b> '+nxEsc(e.message);
+  nxMaybeSpeak("Sorry, masla ho gaya. "+e.message,source);
+ }
+ clearInterval(poll);
+ NX.busy=false;NX.lastEntry=entry;nxCallUI();nxBadgeTick();
+ if(!entry)return null;
+ bubble.innerHTML=nxEntryHTML(entry);
+ nxBindEntryLinks(div,entry);
+ if(entry.status==="Needs clarification")nxRenderClarify(div,entry,sel,source);
+ if(entry.status==="Awaiting approval")nxRenderApproval(div,entry,source);
+ nxScrollLog();
+ if(entry.status==="Completed")nxMaybeSpeak(entry.result||"Ho gaya.",source);
+ else if(entry.status==="Failed")nxMaybeSpeak(entry.result||"Kaam nahi ho saka.",source);
+ else if(entry.status==="Needs clarification")nxMaybeSpeak(entry.result,source);
+ else if(entry.status==="Awaiting approval")
+  nxMaybeSpeak("Ye sensitive kaam hai, approval chahiye. Bolo approve ya reject, ya screen par button dabao.",source);
+ return entry;
+}
+function nxRenderClarify(div,entry,sel,source){
+ var c=UI.cmd&&UI.cmd.clarify;if(!c)return;
+ NX.clarify={sel:sel,source:source};
+ var cl=c.plan.clarification;
+ var bubble=div.querySelector(".nx-bubble");
+ var wrap=document.createElement("div");wrap.className="nx-clarify";
+ wrap.innerHTML=cl.fields.map(function(f,i){
+   if(f.type==="select")return '<label class="f"><span>'+nxEsc(f.label)+'</span><select id="nx-clarify-'+i+'">'
+    +f.options.map(function(o){return '<option>'+nxEsc(o)+'</option>'}).join("")+'</select></label>';
+   return '<label class="f"><span>'+nxEsc(f.label)+'</span><input type="'+f.type+'" id="nx-clarify-'+i+'" placeholder="'+nxEsc(f.label)+'"></label>';
+  }).join("")
+  +(cl.examples?'<div class="nx-links">'+cl.examples.map(function(e){
+     return '<button class="btn sm" data-nxex="'+nxEsc(e)+'">'+nxEsc(e)+'</button>'}).join("")+'</div>':"")
+  +'<div class="nx-links"><button class="btn sm primary" id="nxClarifyGo">Continue Execution</button>'
+  +'<button class="btn sm" id="nxClarifyCancel">Cancel</button></div>'
+  +'<div class="mut small" style="margin-top:6px">Call par ho to bas jawab bol do, main bhar dunga.</div>';
+ bubble.appendChild(wrap);nxScrollLog();
+ $$("[data-nxex]",wrap).forEach(function(b){b.onclick=function(){NX.clarify=null;UI.cmd.clarify=null;nxHandle(b.dataset.nxex,source)}});
+ $("#nxClarifyCancel",wrap).onclick=function(){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Theek hai, cancel kar diya.")};
+ $("#nxClarifyGo",wrap).onclick=function(){nxSubmitClarify(source)};
+ var first=$("#nx-clarify-0",wrap);if(first&&source!=="voice")setTimeout(function(){first.focus()},60);
+}
+async function nxSubmitClarify(source){
+ var c=UI.cmd&&UI.cmd.clarify;if(!c){NX.clarify=null;return}
+ var answers={};
+ c.plan.clarification.fields.forEach(function(f,i){
+  var el=document.getElementById("nx-clarify-"+i);answers[f.key]=el?el.value.trim():"";
+ });
+ var missing=c.plan.clarification.fields.filter(function(f){return !answers[f.key]});
+ if(missing.length){nxAgentMsg("Ye bharna baaki hai: "+missing.map(function(f){return f.label}).join(", "));return}
+ var resumeFn=c.plan.resume||c.plan.clarification.resume;
+ var resumed=resumeFn?resumeFn(answers):c.prompt;
+ var entry=DB.ai.promptHistory.filter(function(h){return h.id===c.historyId})[0];
+ NX.clarify=null;UI.cmd.clarify=null;
+ await nxExecute(resumed,c.sel,source,{answers:answers,historyEntry:entry});
+}
+function nxPendingApproval(){
+ ensureAI();
+ return DB.ai.approvals.filter(function(a){return a.status==="Pending"})[0]||null;
+}
+function nxRenderApproval(div,entry,source){
+ var a=DB.ai.approvals.filter(function(x){return x.historyId===entry.id&&x.status==="Pending"})[0]||nxPendingApproval();
+ if(!a)return;
+ var bubble=div.querySelector(".nx-bubble");
+ var wrap=document.createElement("div");
+ wrap.innerHTML='<div style="margin-top:8px" class="small"><b>Why:</b> '+nxEsc(a.reasons.join("; "))
+  +'<br><b>Impact:</b> '+nxEsc(a.affected.join(" · "))+'</div>'
+  +'<div class="nx-links"><button class="btn sm primary" data-nxapprove="1">✓ Approve & Execute</button>'
+  +'<button class="btn sm danger" data-nxapprove="0">Reject</button>'
+  +'<button class="btn sm" data-nxinbox="1">Approvals Inbox</button></div>'
+  +'<div class="mut small" style="margin-top:5px">Bol kar bhi keh sakte ho: “approve” ya “reject”.</div>';
+ bubble.appendChild(wrap);nxScrollLog();
+ $$("[data-nxapprove]",wrap).forEach(function(b){
+  b.onclick=function(){nxDecide(a.id,b.dataset.nxapprove==="1",source)};
+ });
+ var inbox=$("[data-nxinbox]",wrap);
+ if(inbox)inbox.onclick=function(){closeModal();go("approvals")};
+}
+async function nxDecide(id,approve,source){
+ ensureAI();
+ var a=DB.ai.approvals.filter(function(x){return x.id===id})[0];
+ if(!a||a.status!=="Pending"){nxAgentMsg("Koi pending approval nahi hai.");return}
+ a.status=approve?"Approved":"Rejected";
+ a.decidedBy=DB.setup.currentUser;a.decidedAt=today(0)+" "+nowTime();save();
+ auditLog(DB.setup.currentUser,(approve?"Approved":"Rejected")+" AI action: "+a.prompt);
+ closeModal();renderTabs();nxBadgeTick();
+ var entry=DB.ai.promptHistory.filter(function(h){return h.id===a.historyId})[0];
+ if(!approve){
+  if(entry){entry.status="Rejected";entry.result="Rejected by "+a.decidedBy+" at "+a.decidedAt+". Nothing was executed.";save()}
+  nxAgentMsg("Reject kar diya — kuch execute nahi hua.");
+  nxMaybeSpeak("Reject kar diya. Kuch execute nahi hua.",source);
+  return;
+ }
+ nxAgentMsg("Approve ho gaya — ab execute karke verify karta hoon.");
+ await nxExecute(a.prompt,a.sel,source,{approved:true,approvedPlan:a.plan,historyEntry:entry});
+}
+
+/* ---------- main router: bolna ho ya likhna, sab kaam yahin se ---------- */
+var NX_NUMWORDS={first:0,pehla:0,pehli:0,one:0,"1":0,second:1,dusra:1,dusri:1,two:1,"2":1,
+ third:2,teesra:2,teesri:2,three:2,"3":2,fourth:3,chautha:3,four:3,"4":3,fifth:4,paanchwa:4,five:4,"5":4,sixth:5,chhata:5,six:5,"6":5};
+async function nxHandle(raw,source){
+ var text=String(raw||"").trim().replace(/\s+/g," ");
+ if(!text)return;
+ if(!NX.open)nxToggle(true);
+ nxUserMsg(text,source);
+ var low=text.toLowerCase().replace(/[?.!,]+$/,"");
+ /* end the call */
+ if(NX.callActive&&/^(stop|end call|call band karo|call khatam|bye|allah hafiz|khuda hafiz|bas karo)$/.test(low)){
+  nxSpeak("Allah Hafiz! Jab chaho Nuraxo logo dabaa kar dobara bula lena.");
+  nxEndCall(false);
+  nxAgentMsg("Call ended. Allah Hafiz!");
+  return;
+ }
+ /* answer a pending clarification by voice/text */
+ if(NX.clarify&&UI.cmd&&UI.cmd.clarify){
+  if(/^(cancel|rehne do|chhoro)$/.test(low)){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Theek hai, cancel kar diya.");return}
+  var fields=UI.cmd.clarify.plan.clarification.fields;
+  var filled=false;
+  for(var i=0;i<fields.length;i++){
+   var el=document.getElementById("nx-clarify-"+i);
+   if(el&&!el.value.trim()){
+    if(el.tagName==="SELECT"){
+     var opt=Array.prototype.slice.call(el.options).filter(function(o){
+      return o.value.toLowerCase().indexOf(low)>-1||low.indexOf(o.value.toLowerCase())>-1})[0];
+     el.value=opt?opt.value:el.options[0].value;
+    }else el.value=text;
+    filled=true;break;
+   }
+  }
+  var allFilled=fields.every(function(f,j){
+   var e2=document.getElementById("nx-clarify-"+j);return e2&&e2.value.trim()});
+  if(allFilled){await nxSubmitClarify(source);return}
+  if(filled){nxAgentMsg("Mil gaya. Agla jawab bhi bol do.");nxMaybeSpeak("Mil gaya, agla jawab bol do.",source);return}
+ }
+ /* pick from a disambiguation list */
+ if(NX.pick&&NX.pick.length){
+  if(/^(cancel|rehne do|nahi|no|none)$/.test(low)){NX.pick=null;nxAgentMsg("Theek hai, koi record nahi khola.");return}
+  var words=low.split(/\W+/).filter(Boolean);
+  var idx=null;
+  for(var w=0;w<words.length;w++){if(words[w] in NX_NUMWORDS){idx=NX_NUMWORDS[words[w]];break}}
+  if(idx===null){
+   var byName=NX.pick.map(function(m,j){return{j:j,s:nxScoreMatch(recName(m.type,m.rec),text)}})
+    .filter(function(x){return x.s>=60}).sort(function(a,b){return b.s-a.s})[0];
+   if(byName)idx=byName.j;
+  }
+  if(idx!==null&&NX.pick[idx]){nxOpenRecord(NX.pick[idx].type,NX.pick[idx].rec,source);return}
+  /* fall through: user gave a fresh command instead */
+  NX.pick=null;
+ }
+ /* create the record we offered */
+ if(NX.offerCreate&&/^(bana do|banao|create( it)?|yes|haan|ha|ok|theek hai|kar do)$/.test(low)){
+  await nxCreateOffered(source);return;
+ }
+ /* approve / reject by voice or text */
+ var pending=nxPendingApproval();
+ if(pending&&low.split(/\s+/).length<=6){
+  if(/\b(approve|approved|manzoor)\b/.test(low)||/^(yes|haan|ha|ok|theek hai)$/.test(low)){
+   await nxDecide(pending.id,true,source);return;
+  }
+  if(/\b(reject|rejected|mat karo)\b/.test(low)||/^(no|nahi|na)$/.test(low)){
+   await nxDecide(pending.id,false,source);return;
+  }
+ }
+ if(NX.busy){
+  nxAgentMsg("Ek minute — pehla kaam chal raha hai, ho jaye to ye bhi kar dunga.");
+  return;
+ }
+ /* open by record id: "case CS-1001 kholo" */
+ var idm=text.match(/\b(LD|AC|CT|OP|CS|CM|TK|KB)-\d+\b/i);
+ if(idm&&/\b(open|show|view|kholo|khol|dikhao)\b/i.test(text)){
+  var found=null;
+  ["leads","accounts","contacts","opportunities","cases","campaigns","tasks","knowledge"].forEach(function(t){
+   var r=findRec(t,idm[0].toUpperCase());if(r)found={type:t,rec:r};
+  });
+  if(found){nxOpenRecord(found.type,found.rec,source);return}
+  nxAgentMsg(idm[0].toUpperCase()+" id ka record nahi mila.");return;
+ }
+ /* Roman Urdu: "Sarah Mitchell wali lead kholo" / "lead kholo Sarah Mitchell" */
+ var m=text.match(/^(.+?)\s+(?:wali|wala|walay|ki|ka|ke)\s+(lead|case|account|contact|opportunity|deal|campaign|task)\s+(?:kholo|khol do|open karo|dikhao)\b/i);
+ if(m){nxTryOpen(NX_TYPES[m[2].toLowerCase()],m[1],source);return}
+ m=text.match(/^(lead|case|account|contact|opportunity|deal|campaign|task)\s+(?:kholo|khol do|open karo)\s+(.+)$/i);
+ if(m){nxTryOpen(NX_TYPES[m[1].toLowerCase()],m[2],source);return}
+ m=text.match(/^(lead|case|account|contact|opportunity|deal|campaign|task)\s+(?:kholo|khol do|open karo)$/i);
+ if(m){nxTryOpen(NX_TYPES[m[1].toLowerCase()],"",source);return}
+ /* clouds / tabs / setup navigation */
+ if(nxTryNav(text,source))return;
+ /* English: "open lead Sarah Mitchell", "show me Acme", "open this lead" */
+ m=text.match(/^(?:please\s+)?(?:open|show me|show|view|go to|take me to|display)\s+(?:the\s+|this\s+|that\s+|ye\s+|yeh\s+)?(lead|account|contact|opportunity|deal|case|campaign|task|article)?\s*(?:named|called|for|:)?\s*(.*?)\s*$/i);
+ if(m){
+  var type=m[1]?NX_TYPES[m[1].toLowerCase()]:null;
+  var name=(m[2]||"").trim();
+  var generic=/\b(hot|warm|cold|all|new|my|unassigned|overdue|report|dashboard|list|pipeline|forecast|summary|month|today|sales|performance)\b/i;
+  if(!generic.test(name)){nxTryOpen(type,name,source);return}
+ }
+ /* Roman Urdu generic: "Sarah Mitchell kholo" */
+ m=text.match(/^(.+?)\s+(?:kholo|khol do)$/i);
+ if(m&&!/\b(hot|all|saray|saare|leads|cases|accounts|contacts|campaigns|tasks)\b/i.test(m[1])){
+  nxTryOpen(null,m[1],source);return;
+ }
+ /* delegate to a named agent: "Sales Agent ko bolo hot leads follow up kare" */
+ var delegated=nxTryAgentPrefix(text);
+ if(delegated){
+  nxAgentMsg(delegated.agent.name+" ko bol diya hai: “"+delegated.task+"”");
+  var taskText=delegated.task;
+  try{
+   if(parsePrompt(taskText,delegated.agent.id).intent==="Needs clarification"){
+    var words2=taskText.toLowerCase().split(/\W+/).filter(function(x){return x.length>3});
+    var best=null,bestScore=1;
+    agentTaskCatalog(delegated.agent).forEach(function(t){
+     var hay=(t.title+" "+t.prompt).toLowerCase();
+     var s=words2.filter(function(x){return hay.indexOf(x)>-1}).length;
+     if(s>bestScore){bestScore=s;best=t}
+    });
+    if(best)taskText=best.prompt;
+   }
+  }catch(e){}
+  await nxExecute(taskText,delegated.agent.id,source);
+  return;
+ }
+ /* everything else: the full AI Command engine */
+ await nxExecute(text,NX.prefs.agentSel||"auto",source);
+}
+
 /* ---------- init ---------- */
 ensureSetup();
 ensureAI();registerCustomObjects();
@@ -5384,6 +6205,7 @@ var startUser=DB.setup.users.filter(function(u){return u.name===DB.setup.current
 if(startUser){$("#avatarBtn").textContent=initials(startUser.name);$("#avatarBtn").title=startUser.name+" — "+startUser.profile}
 bindHeader();
 go("home");
+initNuraxoAgent();
 </script>
 </body>
 </html>
