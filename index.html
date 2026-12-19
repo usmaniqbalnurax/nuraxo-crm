@@ -501,9 +501,6 @@ html.density-compact .wrap [style*="padding:18px"]{padding:13px!important}
 .nx-endcall{background:#e0362c;border-color:#e0362c;color:#fff}
 .nx-endcall:hover{background:#b91c1c}
 .nx-callopts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:#44546a}
-.nx-seg{display:inline-flex;border:1px solid #b6c2d2;border-radius:16px;overflow:hidden}
-.nx-seg button{border:0;background:#fff;padding:4px 11px;font-size:12px;font-weight:700;color:#44546a;min-height:26px}
-.nx-seg button.on{background:var(--navy);color:#fff}
 .nx-callopts select{max-width:150px;height:27px;border:1px solid #b6c2d2;border-radius:5px;background:#fff}
 .nx-callopts input[type=range]{width:74px}
 .nx-callopts label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
@@ -1358,9 +1355,9 @@ function agentsPage(){
  +DB.agents.map(function(a){return '<option value="'+a.id+'"'+(a.id===sel.id?" selected":"")+(a.enabled?"":" disabled")+'>'+esc(a.name)+(a.status==="working"?" (working…)":"")+'</option>'}).join("")
  +'</select><input type="text" id="agentCmd" placeholder="e.g. Qualify new leads / Summarize open cases / Create a campaign for inactive customers">'
  +'<button class="btn primary" id="runAgentBtn">✦ Run Task</button></div>'
- +'<div class="suggest">'+["Qualify new leads","Convert hot leads","Summarize open cases","Triage cases by priority","Draft follow-up emails for hot leads","Create a campaign for inactive customers","Build a hot leads segment","Forecast this quarter pipeline","Create follow-up tasks","Suggest replies for open cases","Give me a full CRM summary","Hot leads dikhao","Lead banao Ahmed Raza ke liye","Case assign karo Bilal ko"].map(function(s){
+ +'<div class="suggest">'+["Qualify new leads","Convert hot leads","Summarize open cases","Triage cases by priority","Draft follow-up emails for hot leads","Create a campaign for inactive customers","Build a hot leads segment","Forecast this quarter pipeline","Create follow-up tasks","Suggest replies for open cases","Give me a full CRM summary","Open lead Sarah Mitchell","Create a new lead for Ahmed Raza","Assign all cases to Bilal"].map(function(s){
    return '<button onclick="document.getElementById(\'agentCmd\').value=\''+s+'\';runSelectedAgent()">'+s+'</button>'}).join("")+'</div>'
- +'<div class="mut small" style="margin-top:9px">Every agent is trained A-Z and can run its full task catalog below — by button or by prompt, English or Roman Urdu. Tip for your FYP demo: run a task, then immediately pick a different agent and run a second task — both execute at the same time in Mission Control.</div>'
+ +'<div class="mut small" style="margin-top:9px">Every agent is trained A-Z and can run its full task catalog below — by button or by English prompt. Tip for your FYP demo: run a task, then immediately pick a different agent and run a second task — both execute at the same time in Mission Control.</div>'
  +'</div></div>'
  +'<div class="mission" id="mission" style="margin-bottom:12px"><div class="chead"><span class="live-dot"></span><h2>Mission Control — Live Agent Activity</h2><span style="flex:1"></span><span class="small" style="color:#bcd6ff">'+working+' working · '+RUNS.filter(function(r){return r.done}).length+' completed this session</span></div>'
  +'<div id="runArea" style="padding-top:12px">'+(RUNS.length?RUNS.map(runBox).join(""):'<div style="padding:4px 16px 16px;color:#bcd6ff">No agent runs yet this session. Give an agent a task above and watch its reasoning and actions stream here.</div>')+'</div></div>'
@@ -3073,7 +3070,7 @@ function bindHeader(){
  $("#helpBtn").onclick=function(){
   openModal("Help & Training — Nuraxo CRM",
    '<div style="line-height:1.7"><p><b>App Launcher (waffle)</b> switches between Sales, Service, Marketing Clouds and Agent Studio — tabs change per app, like Salesforce.</p>'
-   +'<p><b>Agents:</b> Agent Studio → every agent is trained A-Z (Training Center shows curriculum, evaluation, readiness and an executable task catalog per agent). Pick an agent, type a task in English or Roman Urdu (“lead banao”, “hot leads dikhao”, “case assign karo Bilal ko”), Run. Start a second agent while the first works — Mission Control shows both live.</p>'
+   +'<p><b>Agents:</b> Agent Studio → every agent is trained A-Z (Training Center shows curriculum, evaluation, readiness and an executable task catalog per agent). Pick an agent, type a task in English (“Create a lead”, “Show hot leads”, “Assign all cases to Bilal”), Run. Start a second agent while the first works — Mission Control shows both live.</p>'
    +'<p><b>Setup:</b> gear icon → Users, Profiles, Flows, Integrations, Web-to-Lead and full admin.</p>'
    +'<p><b>Demo script:</b> Home KPIs → Kanban drag a deal → run 3 agents in parallel → submit the Web-to-Lead preview form → show the lead, assignment, auto-response and flow log.</p></div>',
    '<button class="btn primary" onclick="closeModal()">Got It</button>');
@@ -3497,8 +3494,8 @@ function crmKnowledgeModules(agent){
     "Pipeline: intent detection → cloud selection → CRM context → plan → tool calls → execution → read-back verification → result with links.",
     "Tools: create/update/assign/delete/search records, reports, send/draft messages, build automations/segments, create/train/teach agents, admin (field/object/role/validation/dashboard/user), convert leads, delegate tasks.",
     "Clarification only when information is truly missing; multi-step prompts split and execute in order.",
-    "English and simple Roman Urdu understood: 'lead banao', 'hot leads dikhao', 'case assign karo Bilal ko', 'report banao'."],
-   check:{pass:parsePrompt("hot leads dikhao","auto").intent==="Search records",evidence:"Roman Urdu 'hot leads dikhao' parses to Search records; verification read-back required before success"}},
+    "English prompts understood: 'Create a lead', 'Show hot leads', 'Assign all cases to Bilal', 'Generate a sales report'."],
+   check:{pass:parsePrompt("Show hot leads","auto").intent==="Search records",evidence:"English prompt 'Show hot leads' parses to Search records; verification read-back required before success"}},
   {id:"playbook",title:PLAYBOOKS[arch].title,cloud:agent.cloud||"All Clouds",topics:PLAYBOOKS[arch].steps.slice(),
    check:{pass:agentTaskCatalog(agent).length>=8,evidence:agentTaskCatalog(agent).length+" executable catalog tasks for this role"}},
   {id:"delegation",title:"Delegation, Memory & Coordination",cloud:"Agent Studio",topics:[
@@ -3579,7 +3576,7 @@ var TASK_CATALOG=[
  catTask("sales-emails","Draft follow-up emails","Personalized drafts for hot leads, ready for approval.","Draft follow-up emails for hot leads",["sales","lead"]),
  catTask("sales-hygiene","Pipeline hygiene","Follow-up tasks for opportunities inactive 7+ days.","Create follow-up tasks for inactive opportunities",["sales","coordinator"]),
  catTask("lead-unassigned","Show unassigned leads","Find leads with no owner.","Show unassigned leads",["lead","sales"]),
- catTask("lead-create","Create a lead","Create a lead from a natural-language instruction (Roman Urdu works too).","Naya lead banao Ahmed Raza ke liye",["lead","sales"]),
+ catTask("lead-create","Create a lead","Create a lead from a natural-language instruction.","Create a new lead for Ahmed Raza",["lead","sales"]),
  /* service + case resolution */
  catTask("case-triage","Triage cases by priority","Work order by priority with SLA clocks.","Triage cases by priority",["case","service"]),
  catTask("case-summary","Summarize open cases","Queue summary: priorities, escalations, oldest case.","Summarize open cases",["case","service","coordinator"]),
@@ -3587,7 +3584,7 @@ var TASK_CATALOG=[
  catTask("case-critical","Show critical cases","Critical cases needing immediate action.","Show critical cases",["case","service"]),
  catTask("case-create","Create support case","Create a case with priority, owner and SLA.","Create a customer support case about payment failed for FinEdge Capital",["case","service"]),
  catTask("case-knowledge","Search knowledge base","Find the right article for a customer question.","Search knowledge for password",["case","service"]),
- catTask("case-assign","Assign cases (Roman Urdu)","Assign all open cases to a support owner.","Saray case assign karo Bilal ko",["case","service"]),
+ catTask("case-assign","Assign cases","Assign all open cases to a support owner.","Assign all cases to Bilal",["case","service"]),
  /* marketing + campaign */
  catTask("mkt-campaign","Create win-back campaign","Draft campaign for inactive customers with journey.","Create a campaign for inactive customers",["campaign","marketing"]),
  catTask("mkt-segment-hot","Build hot leads segment","Segment membership computed from live data.","Build a hot leads segment",["campaign","marketing","lead"]),
@@ -3690,7 +3687,7 @@ function trainingCenterHTML(){
      +'<button class="btn sm" onclick="agentDetail(\''+a.id+'\')">Profile</button> '
      +'<button class="btn sm" onclick="agentDetail(\''+a.id+'\',\'catalog\')">Catalog</button></td></tr>'}))
   +'</div><p class="mut small" style="margin:10px 0 0;line-height:1.55">Readiness = 40% training completeness + 40% evaluation score + 10% tool coverage + 10% enabled/activated. '
-  +'Training covers every object and field, Sales/Service/Marketing processes, business rules, integrations, Web-to-Lead/Case, Setup/Admin, approvals, prompt operations (English + Roman Urdu), the role playbook and delegation. '
+  +'Training covers every object and field, Sales/Service/Marketing processes, business rules, integrations, Web-to-Lead/Case, Setup/Admin, approvals, English prompt operations, the role playbook and delegation. '
   +'New agents get this full training automatically on creation.</p></div></div>';
 }
 async function trainAgentLiveFromStudio(id){
@@ -5041,7 +5038,7 @@ async function geminiRephrase(prompt){
    var res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",{
      method:"POST",signal:ctrl.signal,
      headers:{"Content-Type":"application/json","x-goog-api-key":DB.setup.geminiKey},
-     body:JSON.stringify({contents:[{parts:[{text:"Rewrite this CRM instruction as one clear imperative sentence naming the CRM object (lead, account, contact, opportunity, case, campaign, task, agent, automation) and action. Reply with only the sentence.\nInstruction: "+prompt}]}]})});
+     body:JSON.stringify({contents:[{parts:[{text:"Rewrite this CRM instruction in English as one clear imperative sentence naming the CRM object (lead, account, contact, opportunity, case, campaign, task, agent, automation) and action. Reply with only the sentence.\nInstruction: "+prompt}]}]})});
    clearTimeout(to);
    if(!res.ok)return null;
    var data=await res.json();
@@ -5193,10 +5190,10 @@ var CMD_CHIPS=[
  "Set up a workflow for customer onboarding",
  "Update this customer's email address",
  "Show hot leads",
- "Hot leads dikhao",
- "Lead banao Ahmed Raza ke liye",
- "Case assign karo Bilal ko",
- "Sales report banao",
+ "Open lead Sarah Mitchell",
+ "Create a new lead for Ahmed Raza",
+ "Assign all cases to Bilal",
+ "Generate a sales report",
  "Generate agent performance report",
  "Delete all cold leads"
 ];
@@ -5324,7 +5321,7 @@ function selfTestPage(){
  return pageHead(null,"Acceptance Self-Tests A–J","Runs every acceptance scenario end-to-end against the live CRM store with pass/fail evidence — built for your FYP viva demo",
    '<button class="btn primary" id="runTestsBtn" onclick="runSelfTests()">▶ Run All Tests A–J</button><button class="btn" onclick="openCommand()">✦ AI Command</button>')
   +'<div class="card" style="margin-bottom:12px"><div class="cbody" style="line-height:1.65">'
-  +'Each test executes real prompts/tools, then <b>reads the store back</b> to verify. Tests L–N additionally verify A-Z agent training, task-catalog execution and Roman Urdu prompts. Test records are labeled “Self-Test” so you can inspect the evidence in Leads, Tasks, Agent Studio, Flow Builder, Approvals and Prompt History. '
+  +'Each test executes real prompts/tools, then <b>reads the store back</b> to verify. Tests L–N additionally verify A-Z agent training, task-catalog execution and English prompt operations. Test records are labeled “Self-Test” so you can inspect the evidence in Leads, Tasks, Agent Studio, Flow Builder, Approvals and Prompt History. '
   +(st?'Last run: <b>'+esc(st.when)+' '+esc(st.time)+'</b> — <b>'+st.results.filter(function(r){return r.pass}).length+'/'+st.results.length+' passed</b>.':'Not run yet in this org.')
   +'</div></div><div id="selfTestOut">'
   +(st?selfTestTable(st.results):'<div class="empty">Press “Run All Tests A–J” to execute the acceptance scenarios live.</div>')
@@ -5445,14 +5442,14 @@ async function runSelfTests(){
   record("M","Task catalog tasks execute for Sales, Service and Marketing agents",
     m1.status==="Completed"&&m2.status==="Completed"&&m3.status==="Completed",
     "Sales Agent forecast: "+m1.result+" Case Agent triage: "+m2.result+" Campaign Agent segment: "+m3.result);
-  /* N: Roman Urdu prompts */
-  var n1=await executePrompt("hot leads dikhao","auto",{quiet:true,fast:true,skipApproval:true});
-  var n2=await executePrompt("naya lead banao Self-Test Urdu "+suffix+" ke liye","auto",{quiet:true,fast:true,skipApproval:true});
-  var urduLead=DB.leads.filter(function(l){return l.name==="Self-Test Urdu "+suffix})[0];
-  var nPlan=parsePrompt("case assign karo Bilal ko","auto");
-  record("N","Roman Urdu prompts understood and executed",
-    n1.status==="Completed"&&n2.status==="Completed"&&!!urduLead&&nPlan.steps&&nPlan.steps[0].tool==="assign_records",
-    "“hot leads dikhao” → "+n1.result+" “naya lead banao … ke liye” created lead "+(urduLead?urduLead.id:"?")+". “case assign karo Bilal ko” parses to "+nPlan.intent+" ("+(nPlan.steps[0]||{}).tool+").");
+  /* N: English prompt operations */
+  var n1=await executePrompt("Show hot leads","auto",{quiet:true,fast:true,skipApproval:true});
+  var n2=await executePrompt("Create a new lead for Self-Test English "+suffix,"auto",{quiet:true,fast:true,skipApproval:true});
+  var englishLead=DB.leads.filter(function(l){return l.name==="Self-Test English "+suffix})[0];
+  var nPlan=parsePrompt("Assign all cases to Bilal","auto");
+  record("N","English prompts understood and executed",
+    n1.status==="Completed"&&n2.status==="Completed"&&!!englishLead&&nPlan.steps&&nPlan.steps[0].tool==="assign_records",
+    "“Show hot leads” → "+n1.result+" “Create a new lead …” created lead "+(englishLead?englishLead.id:"?")+". “Assign all cases to Bilal” parses to "+nPlan.intent+" ("+(nPlan.steps[0]||{}).tool+").");
  }catch(e){
   record("!","Self-test runner error",false,e.message);
  }
@@ -5474,6 +5471,7 @@ var NX={open:false,tab:"chat",busy:false,pick:null,clarify:null,offerCreate:null
  callStart:0,timerInt:null,lastEntry:null,
  prefs:{lang:"en-US",voiceURI:"",rate:1,muted:false,continuous:true,agentSel:"auto",tab:"chat"}};
 try{var nxRaw=localStorage.getItem("nuraxo-agent-ui");if(nxRaw)Object.assign(NX.prefs,JSON.parse(nxRaw))}catch(e){}
+NX.prefs.lang="en-US"; /* English only — reset any saved language preference */
 NX.tab=NX.prefs.tab==="call"?"call":"chat";
 function nxSavePrefs(){try{localStorage.setItem("nuraxo-agent-ui",JSON.stringify(NX.prefs))}catch(e){}}
 function nxIcon(){var l=document.querySelector('link[rel="icon"][sizes="192x192"]')||document.querySelector('link[rel="apple-touch-icon"]')||document.querySelector('link[rel="icon"]');return l?l.href:""}
@@ -5489,7 +5487,7 @@ function initNuraxoAgent(){
   +'<img src="'+icon+'" alt="Nuraxo"><span class="nx-badge" id="nxBadge">0</span></button>'
   +'<section id="nxPanel" role="dialog" aria-label="Nuraxo Agent">'
   +'<div class="nx-head"><img src="'+icon+'" alt="">'
-  +'<div class="nx-title"><b>Nuraxo Agent</b><span><i class="nx-dot" id="nxDot"></i><span id="nxHeadStatus">Ready — bol kar ya likh kar kaam karwao</span></span></div>'
+  +'<div class="nx-title"><b>Nuraxo Agent</b><span><i class="nx-dot" id="nxDot"></i><span id="nxHeadStatus">Ready — type or speak a command</span></span></div>'
   +'<button class="nx-iconbtn" id="nxFullBtn" title="Open full AI Command Center" aria-label="Open full AI Command Center">⤢</button>'
   +'<button class="nx-iconbtn" id="nxCloseBtn" title="Minimize" aria-label="Minimize Nuraxo Agent">—</button></div>'
   +'<div class="nx-agentrow"><label for="nxAgentSel">Agent</label><select id="nxAgentSel" aria-label="Choose agent"></select></div>'
@@ -5500,7 +5498,7 @@ function initNuraxoAgent(){
   +'<div class="nx-chips" id="nxChips"></div>'
   +'<div class="nx-callbar" id="nxCallBar">'
   +'<div class="nx-calltop"><div class="nx-avatarwrap" id="nxAvatarWrap"><img src="'+icon+'" alt="Nuraxo"></div>'
-  +'<div class="nx-callstatus"><b id="nxCallState">Call Agent ready</b><span id="nxCallSub">Start the call, then just speak — “Open lead Sarah Mitchell”, “hot leads dikhao”…</span>'
+  +'<div class="nx-callstatus"><b id="nxCallState">Call Agent ready</b><span id="nxCallSub">Start the call, then just speak — “Open lead Sarah Mitchell”, “Show hot leads”…</span>'
   +'<div class="nx-wave" id="nxWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>'
   +'<span class="mut small" id="nxTimer"></span></div>'
   +'<div id="nxTranscript"></div>'
@@ -5510,7 +5508,6 @@ function initNuraxoAgent(){
   +'<button class="btn" id="nxMicBtn" style="display:none">🎙 Tap to Talk</button>'
   +'<button class="btn nx-endcall" id="nxEndCall" style="display:none">End Call</button></div>'
   +'<div class="nx-callopts">'
-  +'<span class="nx-seg" role="group" aria-label="Voice language"><button id="nxLangEn">English</button><button id="nxLangUr">اردو / Roman</button></span>'
   +'<label>Voice <select id="nxVoiceSel" aria-label="Voice"></select></label>'
   +'<label>Speed <input type="range" id="nxRate" min="0.7" max="1.4" step="0.05" aria-label="Speech speed"></label>'
   +'<label><input type="checkbox" id="nxMute"> Mute replies</label>'
@@ -5518,7 +5515,7 @@ function initNuraxoAgent(){
   +'</div></div>'
   +'<div class="nx-composer">'
   +'<button class="nx-round nx-mic" id="nxComposerMic" title="Speak a command" aria-label="Speak a command">🎙</button>'
-  +'<input type="text" id="nxInput" placeholder="Bol kar ya likh kar kaam karwao… e.g. Open lead Sarah Mitchell" aria-label="Instruction for Nuraxo Agent" autocomplete="off">'
+  +'<input type="text" id="nxInput" placeholder="Type or speak a command… e.g. Open lead Sarah Mitchell" aria-label="Instruction for Nuraxo Agent" autocomplete="off">'
   +'<button class="nx-round nx-send" id="nxSend" title="Send" aria-label="Send">➤</button>'
   +'</div></section>';
  document.body.appendChild(root);
@@ -5536,20 +5533,18 @@ function initNuraxoAgent(){
  $("#nxEndCall").onclick=function(){nxEndCall(true)};
  $("#nxMicBtn").onclick=function(){nxBargeIn()};
  $("#nxAvatarWrap").onclick=function(){if(NX.callActive)nxBargeIn()};
- $("#nxLangEn").onclick=function(){nxSetLang("en-US")};
- $("#nxLangUr").onclick=function(){nxSetLang("ur-PK")};
  $("#nxVoiceSel").onchange=function(){NX.prefs.voiceURI=this.value;nxSavePrefs()};
  $("#nxRate").oninput=function(){NX.prefs.rate=parseFloat(this.value)||1;nxSavePrefs()};
  $("#nxMute").onchange=function(){NX.prefs.muted=this.checked;nxSavePrefs();if(this.checked&&window.speechSynthesis)speechSynthesis.cancel()};
  $("#nxContinuous").onchange=function(){NX.prefs.continuous=this.checked;nxSavePrefs()};
  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&NX.open)nxToggle(false)});
  if(window.speechSynthesis){nxLoadVoices();if(speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=nxLoadVoices}
- nxAgentMsg("Assalam-o-Alaikum! Main Nuraxo hoon. Chat mein likho ya Call Agent se bol kar kaam karwao — lead kholna, hot leads, case banana, report, automation, sab kuch yahin se ho jayega.");
+ nxAgentMsg("Hello! I'm Nuraxo. Type here in Chat, or use the Call Agent to speak — open a lead, show hot leads, create a case, run a report, build an automation, all from here.");
  setInterval(nxBadgeTick,1800);nxBadgeTick();
 }
 function nxRefreshAgents(){
  var sel=$("#nxAgentSel");if(!sel)return;
- sel.innerHTML='<option value="auto">✦ Auto — Coordinator (best agent khud chunta hai)</option>'
+ sel.innerHTML='<option value="auto">✦ Auto — Coordinator (picks the best agent)</option>'
   +DB.agents.map(function(a){return '<option value="'+a.id+'"'+(a.enabled?"":" disabled")+'>'+nxEsc(a.name)+' · '+nxEsc(a.cloud)+'</option>'}).join("");
  sel.value=NX.prefs.agentSel||"auto";if(sel.selectedIndex<0)sel.value="auto";
 }
@@ -5560,38 +5555,31 @@ function nxRenderChips(){
   {label:"Show hot leads",prompt:"Show hot leads"},
   {label:"Create a case",prompt:"Create a support case for a login issue"},
   {label:"Today's sales report",prompt:"Generate report of this month's sales"},
-  {label:"Sales Cloud kholo",prompt:"Sales Cloud kholo"}];
+  {label:"Open Sales Cloud",prompt:"Open Sales Cloud"}];
  $("#nxChips").innerHTML=chips.map(function(c,i){return '<button data-i="'+i+'">'+nxEsc(c.label)+'</button>'}).join("");
  $$("#nxChips button").forEach(function(b){b.onclick=function(){nxHandle(chips[+b.dataset.i].prompt,"chat")}});
 }
 function nxApplyPrefs(){
  $("#nxRate").value=NX.prefs.rate;$("#nxMute").checked=!!NX.prefs.muted;
- $("#nxContinuous").checked=NX.prefs.continuous!==false;nxSetLang(NX.prefs.lang||"en-US",true);
+ $("#nxContinuous").checked=NX.prefs.continuous!==false;NX.prefs.lang="en-US";nxSavePrefs();nxLoadVoices();
  if(!nxSR()){
   $("#nxCallNotice").innerHTML='<div class="nx-unsupported"><b>Voice listening is not supported in this browser.</b> '
-   +'Call Agent ke liye Chrome ya Edge use karo (mic permission ke saath). '
-   +'Tab tak neeche likh kar har kaam yahin se ho jayega — replies bol kar bhi sun sakte ho.</div>';
+   +'Please use Chrome or Edge for the Call Agent (with microphone permission). '
+   +'Until then, type any command below and it will run right here — replies can still be spoken aloud.</div>';
   $("#nxStartCall").textContent="📞 Start Call (voice replies)";
  }
 }
-function nxSetLang(lang,quiet){
- NX.prefs.lang=lang;nxSavePrefs();
- $("#nxLangEn").className=lang==="en-US"?"on":"";$("#nxLangUr").className=lang==="ur-PK"?"on":"";
- nxLoadVoices();
- if(NX.rec)NX.rec.lang=lang;
- if(!quiet)nxSetHeadStatus(lang==="ur-PK"?"Urdu / Roman Urdu sun raha hoon":"Listening in English");
-}
 function nxLoadVoices(){
  var sel=$("#nxVoiceSel");if(!sel||!window.speechSynthesis)return;
- var voices=speechSynthesis.getVoices()||[];
- var pref=NX.prefs.lang==="ur-PK"?["ur","hi"]:["en"];
+ /* English only: offer English voices, en-US first */
+ var voices=(speechSynthesis.getVoices()||[]).filter(function(v){return v.lang.toLowerCase().indexOf("en")===0});
  var sorted=voices.slice().sort(function(a,b){
-  var sa=pref.some(function(p){return a.lang.toLowerCase().indexOf(p)===0})?0:1;
-  var sb=pref.some(function(p){return b.lang.toLowerCase().indexOf(p)===0})?0:1;
+  var sa=a.lang.toLowerCase()==="en-us"?0:1,sb=b.lang.toLowerCase()==="en-us"?0:1;
   return sa-sb});
- sel.innerHTML='<option value="">Auto voice</option>'+sorted.map(function(v){
+ sel.innerHTML='<option value="">Auto voice (English)</option>'+sorted.map(function(v){
   return '<option value="'+nxEsc(v.voiceURI)+'">'+nxEsc(v.name)+' ('+nxEsc(v.lang)+')</option>'}).join("");
- sel.value=NX.prefs.voiceURI||"";if(sel.selectedIndex<0)sel.value="";
+ sel.value=NX.prefs.voiceURI||"";
+ if(sel.selectedIndex<0){sel.value="";NX.prefs.voiceURI="";nxSavePrefs()}
 }
 function nxToggle(open){
  NX.open=open;$("#nxPanel").className=open?("open"+(NX.tab==="call"?" call":"")):"";
@@ -5645,10 +5633,11 @@ function nxSpeak(text,after){
  try{
   speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(nxShortForSpeech(text));
-  u.lang=NX.prefs.lang;u.rate=NX.prefs.rate||1;
+  u.lang="en-US";u.rate=NX.prefs.rate||1;
   var voices=speechSynthesis.getVoices()||[];
-  var v=voices.filter(function(x){return x.voiceURI===NX.prefs.voiceURI})[0]
-   ||voices.filter(function(x){return x.lang.toLowerCase().indexOf(NX.prefs.lang.slice(0,2))===0})[0];
+  var v=voices.filter(function(x){return x.voiceURI===NX.prefs.voiceURI&&x.lang.toLowerCase().indexOf("en")===0})[0]
+   ||voices.filter(function(x){return x.lang.toLowerCase()==="en-us"})[0]
+   ||voices.filter(function(x){return x.lang.toLowerCase().indexOf("en")===0})[0];
   if(v)u.voice=v;
   NX.speaking=true;nxCallUI();
   u.onend=done;u.onerror=done;
@@ -5664,11 +5653,11 @@ function nxCallUI(){
  var state=$("#nxCallState"),sub=$("#nxCallSub"),wave=$("#nxWave"),wrap=$("#nxAvatarWrap");
  if(!state)return;
  var label,detail;
- if(!NX.callActive){label="Call Agent ready";detail="Start the call, then just speak — “Open lead Sarah Mitchell”, “hot leads dikhao”…"}
- else if(NX.listening){label="🎙 Listening…";detail="Boliye — main sun raha hoon. Kaam boltay hi ho jayega."}
- else if(NX.busy){label="⏳ Thinking / working…";detail="Agent kaam kar raha hai, steps upar live nazar aa rahe hain."}
- else if(NX.speaking){label="🔊 Speaking…";detail="Rokna ho to mic ya Nuraxo par tap karo (barge-in)."}
- else{label="Call connected";detail=NX.prefs.continuous?"Agla command boliye.":"Tap to Talk dabaa kar boliye."}
+ if(!NX.callActive){label="Call Agent ready";detail="Start the call, then just speak — “Open lead Sarah Mitchell”, “Show hot leads”…"}
+ else if(NX.listening){label="🎙 Listening…";detail="Go ahead — I'm listening. Your command runs as soon as you finish speaking."}
+ else if(NX.busy){label="⏳ Thinking / working…";detail="The agent is working — steps appear live above."}
+ else if(NX.speaking){label="🔊 Speaking…";detail="Tap the mic or Nuraxo to interrupt (barge-in)."}
+ else{label="Call connected";detail=NX.prefs.continuous?"Say your next command.":"Press Tap to Talk, then speak."}
  state.textContent=label;sub.textContent=detail;
  wave.className="nx-wave"+((NX.listening||NX.speaking)?" on":"");
  wrap.className="nx-avatarwrap"+(NX.listening?" listening":NX.speaking?" speaking":"");
@@ -5677,7 +5666,7 @@ function nxCallUI(){
  $("#nxMicBtn").style.display=NX.callActive?"":"none";
  $("#nxMicBtn").textContent=NX.listening?"🎙 Listening… (tap to stop)":NX.speaking?"🎙 Interrupt & Talk":"🎙 Tap to Talk";
  $("#nxComposerMic").className="nx-round nx-mic"+(NX.listening?" listening":"");
- nxSetHeadStatus(NX.callActive?label.replace(/^[^\w]+/,""):"Ready — bol kar ya likh kar kaam karwao",NX.busy||NX.listening);
+ nxSetHeadStatus(NX.callActive?label.replace(/^[^\w]+/,""):"Ready — type or speak a command",NX.busy||NX.listening);
  nxBadgeTick();
 }
 function nxStartCall(){
@@ -5688,12 +5677,10 @@ function nxStartCall(){
   var el=$("#nxTimer");if(el)el.textContent=Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);
  },500);
  nxCallUI();
- var greet=NX.prefs.lang==="ur-PK"
-  ?"Assalam-o-Alaikum, main Nuraxo hoon. Boliye, kya kaam karna hai? Lead kholna hai, report chahiye, ya kuch banana hai?"
-  :"Assalam-o-Alaikum, Nuraxo here. Tell me what to do — open a lead, show hot leads, create a case, anything.";
+ var greet="Hello, Nuraxo here. Tell me what to do — open a lead, show hot leads, create a case, anything.";
  nxAgentMsg(greet);
  if(!nxSR()){
-  nxAgentMsg("Is browser mein mic listening available nahi hai — Chrome ya Edge mein call bilkul voice se chalegi. Yahan neeche likh kar command do, main bol kar jawab dunga.");
+  nxAgentMsg("Microphone listening is not available in this browser — in Chrome or Edge the call works fully by voice. Type your command below and I will speak the reply.");
   nxSpeak(greet);return;
  }
  nxSpeak(greet,function(){if(NX.callActive)nxStartListen()});
@@ -5706,7 +5693,7 @@ function nxEndCall(announce){
  var el=$("#nxTimer");if(el)el.textContent="";
  var tr=$("#nxTranscript");if(tr)tr.textContent="";
  nxCallUI();
- if(announce)nxAgentMsg("Call ended. Chat mein likh kar ya dobara call karke kaam jaari rakh sakte ho.");
+ if(announce)nxAgentMsg("Call ended. Keep going by typing in Chat, or start another call.");
 }
 function nxBargeIn(){
  if(window.speechSynthesis)speechSynthesis.cancel();
@@ -5721,7 +5708,7 @@ function nxStartListen(){
  if(window.speechSynthesis)speechSynthesis.cancel();
  NX.speaking=false;
  var rec=new SR();
- rec.lang=NX.prefs.lang;rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ rec.lang="en-US";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
  NX.rec=rec;NX.recWanted=true;
  var finalText="";
  rec.onstart=function(){NX.listening=true;nxCallUI()};
@@ -5738,10 +5725,10 @@ function nxStartListen(){
   NX.listening=false;
   if(e.error==="not-allowed"||e.error==="service-not-allowed"){
    NX.recWanted=false;
-   nxAgentMsg("Mic permission nahi mili. Browser ki address bar se microphone allow karo, phir Start Call dabao. Tab tak likh kar command de sakte ho.");
+   nxAgentMsg("Microphone permission was blocked. Allow the microphone in your browser's address bar, then press Start Call. Until then, you can type your commands.");
    nxSpeak("Microphone permission is blocked. Please allow the mic, or type your command.");
   }else if(e.error==="network"){
-   nxAgentMsg("Voice service tak network nahi pohoncha. Dobara try karo ya likh kar command do.");
+   nxAgentMsg("The voice service could not be reached. Please try again, or type your command.");
   }
   nxCallUI();
  };
@@ -5796,7 +5783,7 @@ function nxFindMatches(type,name){
 function nxOpenRecord(type,rec,source){
  NX.pick=null;NX.offerCreate=null;
  openRec(type,rec.id);
- var label=META[type].singular+" “"+recName(type,rec)+"” ("+rec.id+") khol diya hai.";
+ var label="Opened "+META[type].singular.toLowerCase()+" “"+recName(type,rec)+"” ("+rec.id+").";
  nxAgentMsg(label);
  nxMaybeSpeak(label,source);
 }
@@ -5808,7 +5795,7 @@ function nxOfferPick(matches,source,spokenIntro){
    +nxEsc(META[m.type].singular)+' · '+nxEsc(m.rec.id)
    +(m.rec.company?' · '+nxEsc(m.rec.company):"")+(m.rec.account?' · '+nxEsc(m.rec.account):"")
    +'</span></span><span>›</span></button>'}).join("");
- var div=nxAgentMsg(spokenIntro+" Bol kar number batao (\"first one\" / \"pehla wala\") ya click karo:",html);
+ var div=nxAgentMsg(spokenIntro+" Say the number (\"first one\") or tap one:",html);
  $$(".nx-pick",div).forEach(function(b){
   b.onclick=function(){var m=NX.pick[+b.dataset.i];if(m)nxOpenRecord(m.type,m.rec,"chat")};
  });
@@ -5821,23 +5808,23 @@ function nxTryOpen(type,name,source){
  if(!name||/^(this|that|it|the|ye|yeh|wo|woh)$/i.test(name)){
   if(UI.record&&(!type||UI.record.type===type)){
    var cur=findRec(UI.record.type,UI.record.id);
-   var msg="Ye "+META[UI.record.type].singular.toLowerCase()+" pehle se khula hai: "+(cur?recName(UI.record.type,cur):"")+".";
+   var msg="This "+META[UI.record.type].singular.toLowerCase()+" is already open: "+(cur?recName(UI.record.type,cur):"")+".";
    nxAgentMsg(msg);nxMaybeSpeak(msg,source);return true;
   }
   var recent=(DB[type||"leads"]||[]).slice(0,5).map(function(r){return{type:type||"leads",rec:r,score:0}});
-  if(recent.length){nxOfferPick(recent,source,"Kaunsi "+(type?META[type].singular.toLowerCase():"record")+" kholun? Ye recent hain:");return true}
-  nxAgentMsg("Naam batao — maslan “Open lead Sarah Mitchell”.");return true;
+  if(recent.length){nxOfferPick(recent,source,"Which "+(type?META[type].singular.toLowerCase():"record")+" should I open? Here are the recent ones:");return true}
+  nxAgentMsg("Please give me a name — for example, “Open lead Sarah Mitchell”.");return true;
  }
  var matches=nxFindMatches(type,name);
  if(matches.length===1||(matches.length>1&&matches[0].score===100&&matches[1].score<100)){
   nxOpenRecord(matches[0].type,matches[0].rec,source);return true;
  }
  if(matches.length>1){
-  nxOfferPick(matches,source,"“"+name+"” se "+matches.length+" records milay.");return true;
+  nxOfferPick(matches,source,"Found "+matches.length+" records matching “"+name+"”.");return true;
  }
  NX.offerCreate={type:type||"leads",name:name};
- var notFound="“"+name+"” naam ki "+(type?META[type].singular.toLowerCase():"record")+" nahi mili. "
-  +"Kaho “bana do” to main isi naam ki "+(type?META[type].singular.toLowerCase():"lead")+" bana dunga, ya sahi naam batao.";
+ var notFound="No "+(type?META[type].singular.toLowerCase():"record")+" named “"+name+"” was found. "
+  +"Say “create it” and I will create a "+(type?META[type].singular.toLowerCase():"lead")+" with that name, or give me the correct name.";
  var div=nxAgentMsg(notFound,'<div class="nx-links"><button class="btn sm primary" id="nxCreateOffer">+ Create “'+nxEsc(name)+'”</button></div>');
  var btn=$("#nxCreateOffer",div);
  if(btn)btn.onclick=function(){nxCreateOffered(source)};
@@ -5853,31 +5840,31 @@ function nxCreateOffered(source){
 /* ---------- navigation by voice/text ---------- */
 function nxNavTargets(){
  return [
-  {re:/\b(sales cloud|sales app)\b/,fn:function(){switchApp("Sales")},label:"Sales Cloud khol diya."},
-  {re:/\b(service cloud|service app)\b/,fn:function(){switchApp("Service")},label:"Service Cloud khol diya."},
-  {re:/\b(marketing cloud|marketing app)\b/,fn:function(){switchApp("Marketing")},label:"Marketing Cloud khol diya."},
-  {re:/\b(agent studio|agents? (page|tab|list)|training center)\b/,fn:function(){switchApp("Agent Studio")},label:"Agent Studio khol diya — agents aur Training Center yahin hain."},
-  {re:/\b(flow builder|flows?)\b/,fn:function(){setupGo("flows")},label:"Flow Builder khol diya."},
-  {re:/\b(web[- ]?to[- ]?lead)\b/,fn:function(){setupGo("webtolead")},label:"Web-to-Lead setup khol diya."},
-  {re:/\b(web[- ]?to[- ]?case)\b/,fn:function(){setupGo("webtocase")},label:"Web-to-Case setup khol diya."},
-  {re:/\b(integrations?|whatsapp|make\.com)\b/,fn:function(){setupGo("integrations")},label:"Integrations Hub khol diya."},
-  {re:/\b(setup|admin|settings)\b/,fn:function(){go("setup")},label:"Setup khol diya."},
-  {re:/\b(ai command|command center)\b/,fn:function(){openCommand()},label:"AI Command Center khol diya."},
-  {re:/\b(prompt history|history)\b/,fn:function(){go("prompthistory")},label:"Prompt History khol di."},
-  {re:/\b(approvals? inbox|approvals?)\b/,fn:function(){go("approvals")},label:"Approvals Inbox khol diya."},
-  {re:/\b(dashboards?)\b/,fn:function(){go("dashboards")},label:"Dashboards khol diye."},
-  {re:/\b(reports?)\b/,fn:function(){go("reports")},label:"Reports khol diye."},
-  {re:/\b(journeys?)\b/,fn:function(){go("journeys")},label:"Journeys khol diye."},
-  {re:/\b(segments?)\b/,fn:function(){go("segments")},label:"Segments khol diye."},
-  {re:/\b(knowledge|articles?)\b/,fn:function(){go("knowledge")},label:"Knowledge base khol diya."},
-  {re:/\b(home|dashboard home)\b/,fn:function(){go("home")},label:"Home khol diya."},
-  {re:/\b(leads list|all leads|leads)\b/,fn:function(){go("leads")},label:"Leads list khol di."},
-  {re:/\b(accounts list|all accounts|accounts)\b/,fn:function(){go("accounts")},label:"Accounts list khol di."},
-  {re:/\b(contacts list|all contacts|contacts)\b/,fn:function(){go("contacts")},label:"Contacts list khol di."},
-  {re:/\b(opportunities|pipeline|deals)\b/,fn:function(){go("opportunities")},label:"Opportunities pipeline khol di."},
-  {re:/\b(cases list|all cases|cases)\b/,fn:function(){go("cases")},label:"Cases list khol di."},
-  {re:/\b(campaigns list|all campaigns|campaigns)\b/,fn:function(){go("campaigns")},label:"Campaigns list khol di."},
-  {re:/\b(tasks list|all tasks|tasks)\b/,fn:function(){go("tasks")},label:"Tasks list khol di."}
+  {re:/\b(sales cloud|sales app)\b/,fn:function(){switchApp("Sales")},label:"Sales Cloud is open."},
+  {re:/\b(service cloud|service app)\b/,fn:function(){switchApp("Service")},label:"Service Cloud is open."},
+  {re:/\b(marketing cloud|marketing app)\b/,fn:function(){switchApp("Marketing")},label:"Marketing Cloud is open."},
+  {re:/\b(agent studio|agents? (page|tab|list)|training center)\b/,fn:function(){switchApp("Agent Studio")},label:"Agent Studio is open — agents and the Training Center are here."},
+  {re:/\b(flow builder|flows?)\b/,fn:function(){setupGo("flows")},label:"Flow Builder is open."},
+  {re:/\b(web[- ]?to[- ]?lead)\b/,fn:function(){setupGo("webtolead")},label:"Web-to-Lead setup is open."},
+  {re:/\b(web[- ]?to[- ]?case)\b/,fn:function(){setupGo("webtocase")},label:"Web-to-Case setup is open."},
+  {re:/\b(integrations?|whatsapp|make\.com)\b/,fn:function(){setupGo("integrations")},label:"Integrations Hub is open."},
+  {re:/\b(setup|admin|settings)\b/,fn:function(){go("setup")},label:"Setup is open."},
+  {re:/\b(ai command|command center)\b/,fn:function(){openCommand()},label:"AI Command Center is open."},
+  {re:/\b(prompt history|history)\b/,fn:function(){go("prompthistory")},label:"Prompt History is open."},
+  {re:/\b(approvals? inbox|approvals?)\b/,fn:function(){go("approvals")},label:"Approvals Inbox is open."},
+  {re:/\b(dashboards?)\b/,fn:function(){go("dashboards")},label:"Dashboards are open."},
+  {re:/\b(reports?)\b/,fn:function(){go("reports")},label:"Reports are open."},
+  {re:/\b(journeys?)\b/,fn:function(){go("journeys")},label:"Journeys are open."},
+  {re:/\b(segments?)\b/,fn:function(){go("segments")},label:"Segments are open."},
+  {re:/\b(knowledge|articles?)\b/,fn:function(){go("knowledge")},label:"Knowledge base is open."},
+  {re:/\b(home|dashboard home)\b/,fn:function(){go("home")},label:"Home is open."},
+  {re:/\b(leads list|all leads|leads)\b/,fn:function(){go("leads")},label:"Leads list is open."},
+  {re:/\b(accounts list|all accounts|accounts)\b/,fn:function(){go("accounts")},label:"Accounts list is open."},
+  {re:/\b(contacts list|all contacts|contacts)\b/,fn:function(){go("contacts")},label:"Contacts list is open."},
+  {re:/\b(opportunities|pipeline|deals)\b/,fn:function(){go("opportunities")},label:"Opportunities pipeline is open."},
+  {re:/\b(cases list|all cases|cases)\b/,fn:function(){go("cases")},label:"Cases list is open."},
+  {re:/\b(campaigns list|all campaigns|campaigns)\b/,fn:function(){go("campaigns")},label:"Campaigns list is open."},
+  {re:/\b(tasks list|all tasks|tasks)\b/,fn:function(){go("tasks")},label:"Tasks list is open."}
  ];
 }
 function nxTryNav(text,source){
@@ -5933,8 +5920,8 @@ function nxStepsHTML(entry){
 function nxEntryHTML(entry){
  var html="";
  if(entry.status==="Completed")html+='<b>✓ Done & verified</b> · '+nxEsc(entry.intent)+' · '+nxEsc(entry.agent);
- else if(entry.status==="Awaiting approval")html+='<b>⏸ Approval chahiye</b> · '+nxEsc(entry.intent);
- else if(entry.status==="Needs clarification")html+='<b>✦ Ek cheez confirm kar do</b>';
+ else if(entry.status==="Awaiting approval")html+='<b>⏸ Approval needed</b> · '+nxEsc(entry.intent);
+ else if(entry.status==="Needs clarification")html+='<b>✦ One quick question</b>';
  else if(entry.status==="Rejected")html+='<b>Rejected</b>';
  else html+='<b>'+nxEsc(entry.status)+'</b> · '+nxEsc(entry.intent||"");
  if(entry.result)html+='<div style="margin-top:5px">'+nxEsc(entry.result)+'</div>';
@@ -5959,12 +5946,12 @@ function nxBindEntryLinks(div,entry){
 async function nxExecute(text,sel,source,opts){
  opts=opts||{};
  NX.busy=true;nxCallUI();
- var div=nxMsg("Nuraxo",'<span class="mut">Samajh gaya — kaam shuru kar raha hoon…</span>');
+ var div=nxMsg("Nuraxo",'<span class="mut">Got it — working on it…</span>');
  var bubble=div.querySelector(".nx-bubble");
  var poll=setInterval(function(){
   var run=UI.cmd&&UI.cmd.run;
   if(run&&run.entry&&run.entry.prompt===text&&run.entry.plan&&run.entry.plan.length){
-   bubble.innerHTML='<b>'+nxEsc(run.entry.intent)+'</b> · '+nxEsc(run.entry.agent)+' kaam kar raha hai…'+nxStepsHTML(run.entry);
+   bubble.innerHTML='<b>'+nxEsc(run.entry.intent)+'</b> · '+nxEsc(run.entry.agent)+' is working…'+nxStepsHTML(run.entry);
    nxScrollLog();
   }
  },220);
@@ -5972,8 +5959,8 @@ async function nxExecute(text,sel,source,opts){
  try{
   entry=await executePrompt(text,sel,Object.assign({sel:sel,quiet:true,source:"nuraxo-agent"},opts));
  }catch(e){
-  bubble.innerHTML='<b>Masla ho gaya:</b> '+nxEsc(e.message);
-  nxMaybeSpeak("Sorry, masla ho gaya. "+e.message,source);
+  bubble.innerHTML='<b>Something went wrong:</b> '+nxEsc(e.message);
+  nxMaybeSpeak("Sorry, something went wrong. "+e.message,source);
  }
  clearInterval(poll);
  NX.busy=false;NX.lastEntry=entry;nxCallUI();nxBadgeTick();
@@ -5983,11 +5970,11 @@ async function nxExecute(text,sel,source,opts){
  if(entry.status==="Needs clarification")nxRenderClarify(div,entry,sel,source);
  if(entry.status==="Awaiting approval")nxRenderApproval(div,entry,source);
  nxScrollLog();
- if(entry.status==="Completed")nxMaybeSpeak(entry.result||"Ho gaya.",source);
- else if(entry.status==="Failed")nxMaybeSpeak(entry.result||"Kaam nahi ho saka.",source);
+ if(entry.status==="Completed")nxMaybeSpeak(entry.result||"Done.",source);
+ else if(entry.status==="Failed")nxMaybeSpeak(entry.result||"That could not be completed.",source);
  else if(entry.status==="Needs clarification")nxMaybeSpeak(entry.result,source);
  else if(entry.status==="Awaiting approval")
-  nxMaybeSpeak("Ye sensitive kaam hai, approval chahiye. Bolo approve ya reject, ya screen par button dabao.",source);
+  nxMaybeSpeak("This is a sensitive action and needs your approval. Say approve or reject, or tap a button on screen.",source);
  return entry;
 }
 function nxRenderClarify(div,entry,sel,source){
@@ -6005,10 +5992,10 @@ function nxRenderClarify(div,entry,sel,source){
      return '<button class="btn sm" data-nxex="'+nxEsc(e)+'">'+nxEsc(e)+'</button>'}).join("")+'</div>':"")
   +'<div class="nx-links"><button class="btn sm primary" id="nxClarifyGo">Continue Execution</button>'
   +'<button class="btn sm" id="nxClarifyCancel">Cancel</button></div>'
-  +'<div class="mut small" style="margin-top:6px">Call par ho to bas jawab bol do, main bhar dunga.</div>';
+  +'<div class="mut small" style="margin-top:6px">On a call, just say your answer and I will fill it in.</div>';
  bubble.appendChild(wrap);nxScrollLog();
  $$("[data-nxex]",wrap).forEach(function(b){b.onclick=function(){NX.clarify=null;UI.cmd.clarify=null;nxHandle(b.dataset.nxex,source)}});
- $("#nxClarifyCancel",wrap).onclick=function(){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Theek hai, cancel kar diya.")};
+ $("#nxClarifyCancel",wrap).onclick=function(){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Okay, cancelled.")};
  $("#nxClarifyGo",wrap).onclick=function(){nxSubmitClarify(source)};
  var first=$("#nx-clarify-0",wrap);if(first&&source!=="voice")setTimeout(function(){first.focus()},60);
 }
@@ -6019,7 +6006,7 @@ async function nxSubmitClarify(source){
   var el=document.getElementById("nx-clarify-"+i);answers[f.key]=el?el.value.trim():"";
  });
  var missing=c.plan.clarification.fields.filter(function(f){return !answers[f.key]});
- if(missing.length){nxAgentMsg("Ye bharna baaki hai: "+missing.map(function(f){return f.label}).join(", "));return}
+ if(missing.length){nxAgentMsg("Still needed: "+missing.map(function(f){return f.label}).join(", "));return}
  var resumeFn=c.plan.resume||c.plan.clarification.resume;
  var resumed=resumeFn?resumeFn(answers):c.prompt;
  var entry=DB.ai.promptHistory.filter(function(h){return h.id===c.historyId})[0];
@@ -6040,7 +6027,7 @@ function nxRenderApproval(div,entry,source){
   +'<div class="nx-links"><button class="btn sm primary" data-nxapprove="1">✓ Approve & Execute</button>'
   +'<button class="btn sm danger" data-nxapprove="0">Reject</button>'
   +'<button class="btn sm" data-nxinbox="1">Approvals Inbox</button></div>'
-  +'<div class="mut small" style="margin-top:5px">Bol kar bhi keh sakte ho: “approve” ya “reject”.</div>';
+  +'<div class="mut small" style="margin-top:5px">You can also say it out loud: “approve” or “reject”.</div>';
  bubble.appendChild(wrap);nxScrollLog();
  $$("[data-nxapprove]",wrap).forEach(function(b){
   b.onclick=function(){nxDecide(a.id,b.dataset.nxapprove==="1",source)};
@@ -6051,7 +6038,7 @@ function nxRenderApproval(div,entry,source){
 async function nxDecide(id,approve,source){
  ensureAI();
  var a=DB.ai.approvals.filter(function(x){return x.id===id})[0];
- if(!a||a.status!=="Pending"){nxAgentMsg("Koi pending approval nahi hai.");return}
+ if(!a||a.status!=="Pending"){nxAgentMsg("There is no pending approval.");return}
  a.status=approve?"Approved":"Rejected";
  a.decidedBy=DB.setup.currentUser;a.decidedAt=today(0)+" "+nowTime();save();
  auditLog(DB.setup.currentUser,(approve?"Approved":"Rejected")+" AI action: "+a.prompt);
@@ -6059,15 +6046,15 @@ async function nxDecide(id,approve,source){
  var entry=DB.ai.promptHistory.filter(function(h){return h.id===a.historyId})[0];
  if(!approve){
   if(entry){entry.status="Rejected";entry.result="Rejected by "+a.decidedBy+" at "+a.decidedAt+". Nothing was executed.";save()}
-  nxAgentMsg("Reject kar diya — kuch execute nahi hua.");
-  nxMaybeSpeak("Reject kar diya. Kuch execute nahi hua.",source);
+  nxAgentMsg("Rejected — nothing was executed.");
+  nxMaybeSpeak("Rejected. Nothing was executed.",source);
   return;
  }
- nxAgentMsg("Approve ho gaya — ab execute karke verify karta hoon.");
+ nxAgentMsg("Approved — now executing and verifying.");
  await nxExecute(a.prompt,a.sel,source,{approved:true,approvedPlan:a.plan,historyEntry:entry});
 }
 
-/* ---------- main router: bolna ho ya likhna, sab kaam yahin se ---------- */
+/* ---------- main router: spoken or typed, every command comes through here ---------- */
 var NX_NUMWORDS={first:0,pehla:0,pehli:0,one:0,"1":0,second:1,dusra:1,dusri:1,two:1,"2":1,
  third:2,teesra:2,teesri:2,three:2,"3":2,fourth:3,chautha:3,four:3,"4":3,fifth:4,paanchwa:4,five:4,"5":4,sixth:5,chhata:5,six:5,"6":5};
 async function nxHandle(raw,source){
@@ -6078,14 +6065,14 @@ async function nxHandle(raw,source){
  var low=text.toLowerCase().replace(/[?.!,]+$/,"");
  /* end the call */
  if(NX.callActive&&/^(stop|end call|call band karo|call khatam|bye|allah hafiz|khuda hafiz|bas karo)$/.test(low)){
-  nxSpeak("Allah Hafiz! Jab chaho Nuraxo logo dabaa kar dobara bula lena.");
+  nxSpeak("Goodbye! Tap the Nuraxo logo any time to call me again.");
   nxEndCall(false);
-  nxAgentMsg("Call ended. Allah Hafiz!");
+  nxAgentMsg("Call ended. Goodbye!");
   return;
  }
  /* answer a pending clarification by voice/text */
  if(NX.clarify&&UI.cmd&&UI.cmd.clarify){
-  if(/^(cancel|rehne do|chhoro)$/.test(low)){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Theek hai, cancel kar diya.");return}
+  if(/^(cancel|rehne do|chhoro)$/.test(low)){NX.clarify=null;UI.cmd.clarify=null;nxAgentMsg("Okay, cancelled.");return}
   var fields=UI.cmd.clarify.plan.clarification.fields;
   var filled=false;
   for(var i=0;i<fields.length;i++){
@@ -6102,11 +6089,11 @@ async function nxHandle(raw,source){
   var allFilled=fields.every(function(f,j){
    var e2=document.getElementById("nx-clarify-"+j);return e2&&e2.value.trim()});
   if(allFilled){await nxSubmitClarify(source);return}
-  if(filled){nxAgentMsg("Mil gaya. Agla jawab bhi bol do.");nxMaybeSpeak("Mil gaya, agla jawab bol do.",source);return}
+  if(filled){nxAgentMsg("Got it. Please give the next answer.");nxMaybeSpeak("Got it, please give the next answer.",source);return}
  }
  /* pick from a disambiguation list */
  if(NX.pick&&NX.pick.length){
-  if(/^(cancel|rehne do|nahi|no|none)$/.test(low)){NX.pick=null;nxAgentMsg("Theek hai, koi record nahi khola.");return}
+  if(/^(cancel|rehne do|nahi|no|none)$/.test(low)){NX.pick=null;nxAgentMsg("Okay, no record opened.");return}
   var words=low.split(/\W+/).filter(Boolean);
   var idx=null;
   for(var w=0;w<words.length;w++){if(words[w] in NX_NUMWORDS){idx=NX_NUMWORDS[words[w]];break}}
@@ -6134,7 +6121,7 @@ async function nxHandle(raw,source){
   }
  }
  if(NX.busy){
-  nxAgentMsg("Ek minute — pehla kaam chal raha hai, ho jaye to ye bhi kar dunga.");
+  nxAgentMsg("One moment — the previous task is still running. I will do this next as soon as it finishes.");
   return;
  }
  /* open by record id: "case CS-1001 kholo" */
@@ -6145,7 +6132,7 @@ async function nxHandle(raw,source){
    var r=findRec(t,idm[0].toUpperCase());if(r)found={type:t,rec:r};
   });
   if(found){nxOpenRecord(found.type,found.rec,source);return}
-  nxAgentMsg(idm[0].toUpperCase()+" id ka record nahi mila.");return;
+  nxAgentMsg("No record found with ID "+idm[0].toUpperCase()+".");return;
  }
  /* Roman Urdu: "Sarah Mitchell wali lead kholo" / "lead kholo Sarah Mitchell" */
  var m=text.match(/^(.+?)\s+(?:wali|wala|walay|ki|ka|ke)\s+(lead|case|account|contact|opportunity|deal|campaign|task)\s+(?:kholo|khol do|open karo|dikhao)\b/i);
@@ -6172,7 +6159,7 @@ async function nxHandle(raw,source){
  /* delegate to a named agent: "Sales Agent ko bolo hot leads follow up kare" */
  var delegated=nxTryAgentPrefix(text);
  if(delegated){
-  nxAgentMsg(delegated.agent.name+" ko bol diya hai: “"+delegated.task+"”");
+  nxAgentMsg("I have assigned that task to "+delegated.agent.name+".");
   var taskText=delegated.task;
   try{
    if(parsePrompt(taskText,delegated.agent.id).intent==="Needs clarification"){
