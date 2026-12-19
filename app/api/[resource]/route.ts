@@ -1,0 +1,60 @@
+import { RESOURCES, audit, cleanInput, delegate, jsonError, nextCode } from "@/lib/resources";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request, { params }: { params: Promise<{ resource: string }> }) {
+  const { resource } = await params;
+  const def = RESOURCES[resource];
+  if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
+  const url = new URL(req.url);
+  const q = url.searchParams.get("q")?.trim();
+  const take = Math.min(Number(url.searchParams.get("take") ?? url.searchParams.get("limit") ?? 100), 500);
+  const page = Math.max(Number(url.searchParams.get("page") ?? 1), 1);
+  const skip = (page - 1) * take;
+  const where: Record<string, unknown> = {};
+  // exact-match filters for known fields, e.g. ?status=New&category=queues
+  for (const f of def.fields) {
+    const v = url.searchParams.get(f);
+    if (v !== null) where[f] = v === "true" ? true : v === "false" ? false : v;
+  }
+  if (q) {
+    where.OR = def.search.map((f) => ({ [f]: { contains: q, mode: "insensitive" } }));
+  }
+  try {
+    const [rows, total] = await Promise.all([
+      delegate(def).findMany({
+        where,
+        take,
+        skip,
+        include: def.include,
+        orderBy: def.orderBy ?? { createdAt: "desc" },
+      }),
+      delegate(def).count({ where }),
+    ]);
+    return Response.json(
+      { data: rows, count: rows.length, total, page, pageSize: take, pages: Math.max(Math.ceil(total / take), 1) },
+      { headers: { "Cache-Control": "private, max-age=5, stale-while-revalidate=30" } },
+    );
+  } catch (e) {
+    return jsonError(e instanceof Error ? e.message : "Database error", 500);
+  }
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ resource: string }> }) {
+  const { resource } = await params;
+  const def = RESOURCES[resource];
+  if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const data = cleanInput(def, body);
+  try {
+    const code = await nextCode(def);
+    if (code) data.code = code;
+    const row = await delegate(def).create({ data, include: def.include });
+    await audit("Usman Iqbal", `Created ${resource.slice(0, -1)} ${row.code ?? row.name ?? row.id}`, resource, row.id);
+    // read-back verification
+    const verified = await delegate(def).findUnique({ where: { id: row.id } });
+    return Response.json({ data: row, verified: Boolean(verified) }, { status: 201 });
+  } catch (e) {
+    return jsonError(e instanceof Error ? e.message : "Create failed", 400);
+  }
+}
