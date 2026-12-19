@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
+<script>try{document.documentElement.className=localStorage.getItem("nuraxo-density")==="comfortable"?"density-comfortable":"density-compact"}catch(e){document.documentElement.className="density-compact"}</script>
 <link rel="icon" href="data:,">
 <title>Nuraxo CRM — Agentic CRM by Nuraxtech</title>
 <style>
@@ -240,6 +241,166 @@ td .rec:hover{text-decoration:underline}
 .approvebox{background:#fdf3f3;border:1px solid #f2c4c4;border-radius:8px;padding:14px;line-height:1.6}
 pre.json{background:#050d3d;color:#dbeafe;border-radius:8px;padding:13px;overflow:auto;font-size:11.5px;line-height:1.55;max-height:340px;white-space:pre-wrap;word-break:break-word}
 .badge-count{background:#e0362c;color:#fff;border-radius:9px;font-size:10.5px;font-weight:800;padding:1px 7px;margin-left:5px}
+/* ===== Display Density: Compact (Salesforce Lightning-style, default) =====
+   Comfortable keeps the original roomier sizes above. Toggle: avatar menu. */
+html.density-compact body{font-size:13px;line-height:1.4;padding-bottom:calc(36px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+html.density-compact button{min-height:30px}
+html.density-compact h1{font-size:18px}html.density-compact h2{font-size:14px}html.density-compact h3{font-size:13px}
+html.density-compact .small{font-size:11.5px}
+/* slim header + tabs */
+html.density-compact .toprow{gap:8px;padding:4px 12px}
+html.density-compact .waffle{width:30px;height:30px;border-radius:5px}
+html.density-compact .logo{gap:7px}
+html.density-compact .logo .mark{width:28px;height:28px;font-size:15px}
+html.density-compact .logo .name b{font-size:14px}
+html.density-compact .logo .name small{font-size:8.5px;letter-spacing:1.2px}
+html.density-compact .appname{padding-left:10px;font-size:14px}
+html.density-compact .gsearch input[type=text]{height:30px;padding:0 10px 0 32px}
+html.density-compact .gsearch svg{left:9px;top:7px;width:15px;height:15px}
+html.density-compact .gresults{top:35px}
+html.density-compact .gresults button{padding:6px 10px;gap:8px}
+html.density-compact .aicmd-btn{gap:6px;padding:4px 12px;min-height:30px;font-size:13px;border-radius:15px}
+html.density-compact .hbtn{width:30px;height:30px}
+html.density-compact .hbtn svg{width:17px;height:17px}
+html.density-compact .hbtn .bdg{min-width:15px;height:15px;font-size:9.5px}
+html.density-compact .avatar{width:28px;height:28px;font-size:12px}
+html.density-compact .tabs{padding:0 8px}
+html.density-compact .tab{padding:6px 9px 5px;font-size:13px;min-height:32px;border-bottom-width:2px;gap:5px}
+html.density-compact .launcher{top:44px;padding:12px;width:min(400px,calc(100vw - 24px))}
+html.density-compact .launcher h3{margin-bottom:8px}
+html.density-compact .appgrid{gap:7px}
+html.density-compact .appcard{gap:9px;padding:9px;border-radius:6px}
+html.density-compact .appcard b{font-size:13.5px}
+html.density-compact .appcard span{font-size:11.5px}
+/* object icons */
+html.density-compact .oi{width:24px;height:24px;border-radius:5px}
+html.density-compact .oi.lg{width:34px;height:34px;border-radius:6px}
+html.density-compact .oi.sm{width:18px;height:18px;border-radius:4px}
+/* layout, cards, grids */
+html.density-compact .wrap{padding:10px 12px}
+html.density-compact .pagehead{gap:8px;margin-bottom:8px}
+html.density-compact .crumb{font-size:11.5px}
+html.density-compact .card{border-radius:4px;box-shadow:0 1px 3px rgba(0,10,77,.07)}
+html.density-compact .card .chead{padding:8px 12px;gap:7px}
+html.density-compact .card .cbody{padding:12px}
+html.density-compact .grid{gap:10px}
+/* buttons, pills, forms */
+html.density-compact .btn{padding:4px 12px;min-height:30px;font-size:13px;gap:5px;border-radius:4px}
+html.density-compact .btn.sm{padding:2px 9px;min-height:26px;font-size:12px}
+html.density-compact .btn svg{width:14px;height:14px}
+html.density-compact .iconbtn{width:28px;height:28px;border-radius:4px}
+html.density-compact .iconbtn svg{width:15px;height:15px}
+html.density-compact .pill{padding:1px 8px;font-size:11px;border-radius:10px}
+html.density-compact input[type=text],html.density-compact input[type=email],html.density-compact input[type=number],html.density-compact input[type=date],html.density-compact input[type=password],html.density-compact select,html.density-compact textarea{padding:5px 9px;min-height:30px;border-radius:4px}
+html.density-compact label.f{margin-bottom:8px}
+html.density-compact label.f span{font-size:11.5px;margin-bottom:2px}
+html.density-compact .formgrid{gap:0 14px}
+html.density-compact .checkrow{padding:5px 8px;min-height:32px;margin-bottom:5px;gap:8px}
+html.density-compact .checkrow input{width:15px;height:15px}
+html.density-compact .switch{width:36px;height:20px}
+html.density-compact .switch i:after{width:15px;height:15px;left:2.5px;top:2.5px}
+html.density-compact .switch input:checked + i:after{left:18.5px}
+html.density-compact .progress{height:7px}
+/* KPI + heroes: slim strips, not billboards */
+html.density-compact .kpi{padding:10px 12px}
+html.density-compact .kpi .lab{font-size:11px}
+html.density-compact .kpi .val{font-size:21px;margin:2px 0 0}
+html.density-compact .kpi .sub{font-size:11.5px}
+html.density-compact .hero{padding:12px 16px;margin-bottom:10px;border-radius:6px}
+html.density-compact .hero h1{font-size:18px}
+html.density-compact .hero p{margin-top:3px;line-height:1.45;font-size:13px}
+html.density-compact .hero .slogan{font-size:9.5px;letter-spacing:2px}
+html.density-compact .hero .row{gap:7px;margin-top:10px}
+html.density-compact .cmdhero{padding:14px 16px;margin-bottom:10px;border-radius:6px}
+html.density-compact .cmdhero h1{font-size:19px}
+html.density-compact .cmdhero p{line-height:1.45;margin:5px 0 0}
+html.density-compact .cmdbox{padding:10px;margin-top:10px;border-radius:7px}
+html.density-compact .cmdbox textarea{padding:9px;font-size:14px;min-height:46px}
+html.density-compact .cmdrow{gap:7px;margin-top:8px}
+/* list views / tables */
+html.density-compact .lvtools{gap:6px}
+html.density-compact .lvtools .searchbox input{width:190px;padding-left:28px}
+html.density-compact .lvtools .searchbox svg{left:8px;top:7px;width:15px;height:15px}
+html.density-compact th{font-size:11px;padding:6px 10px}
+html.density-compact td{padding:6px 10px}
+html.density-compact .scorebar{width:56px;height:6px}
+/* path, record page, timeline */
+html.density-compact .path{gap:2px;margin:8px 0}
+html.density-compact .path .step{min-width:84px;padding:6px 4px 6px 14px;font-size:12px;min-height:30px}
+html.density-compact .highlights{gap:10px}
+html.density-compact .hl-fields{gap:18px;margin-top:6px}
+html.density-compact .hl-fields .f small{font-size:10.5px}
+html.density-compact .hl-fields .f b{font-size:13px}
+html.density-compact .rectabs{margin-top:10px}
+html.density-compact .rectabs button{padding:6px 11px;border-bottom-width:2px;min-height:30px}
+html.density-compact .detailgrid{grid-template-columns:1fr 320px;gap:10px}
+@media(max-width:980px){html.density-compact .detailgrid{grid-template-columns:1fr}}
+html.density-compact .kv{grid-template-columns:150px 1fr}
+html.density-compact .kv dt,html.density-compact .kv dd{padding:6px 9px}
+@media(max-width:560px){html.density-compact .kv{grid-template-columns:112px 1fr}}
+html.density-compact .timeline li{gap:9px;padding:7px 0}
+html.density-compact .timeline .dot{width:26px;height:26px}
+html.density-compact .relrow{gap:8px;padding:7px 0;min-height:32px}
+/* kanban, agents, mission control */
+html.density-compact .kanban{gap:8px}
+html.density-compact .kcol{padding:7px;min-height:96px;border-radius:5px}
+html.density-compact .kcol h3{padding:2px 3px 7px}
+html.density-compact .kcard{padding:8px;margin-bottom:6px;border-radius:5px}
+html.density-compact .kcard .amt{font-size:14px}
+html.density-compact .agentcard{padding:12px;gap:7px}
+html.density-compact .agenthead{gap:9px}
+html.density-compact .agentava{width:38px;height:38px;border-radius:10px;font-size:15px}
+html.density-compact .agentava .st{width:12px;height:12px}
+html.density-compact .runlog{font-size:11.5px;line-height:1.55;max-height:300px;padding:10px 12px}
+html.density-compact .runbox{margin:0 10px 10px}
+html.density-compact .runbox .rhead{gap:7px;padding:7px 10px}
+html.density-compact .cmdbar{gap:6px}
+html.density-compact .suggest{gap:5px;margin-top:7px}
+html.density-compact .suggest button{padding:3px 10px;font-size:11.5px;min-height:26px}
+/* journey, charts */
+html.density-compact .jnode{padding:9px 11px;min-width:120px;border-radius:6px}
+html.density-compact .jnode span{font-size:11.5px}
+html.density-compact .bar-row{grid-template-columns:104px 1fr 64px;gap:8px;margin:6px 0}
+html.density-compact .bar-track{height:13px}
+html.density-compact .legend{gap:10px;font-size:11.5px}
+/* modal, toast, utility bar, drawer, menu */
+html.density-compact .overlay{padding:18px 10px}
+html.density-compact .modal{border-radius:6px}
+html.density-compact .modal .mhead{padding:10px 14px;gap:8px}
+html.density-compact .modal .mbody{padding:14px}
+html.density-compact .modal .mfoot{padding:9px 14px;gap:7px}
+html.density-compact .toasts{top:52px;gap:6px}
+html.density-compact .toast{padding:9px 13px;border-radius:5px}
+html.density-compact .utility .urow{padding:0 8px}
+html.density-compact .utility button{padding:6px 11px;min-height:34px;gap:6px;border-top-width:2px}
+html.density-compact .drawer{bottom:44px;border-radius:7px}
+html.density-compact .drawer .dhead{padding:9px 12px}
+html.density-compact .drawer .dbody{padding:12px}
+html.density-compact .chatmsg{margin-bottom:8px}
+html.density-compact .chatmsg .bubble{padding:7px 10px;border-radius:7px}
+html.density-compact .menu{padding:4px;border-radius:5px;min-width:180px}
+html.density-compact .menu button{padding:6px 9px;min-height:30px;border-radius:4px}
+html.density-compact .empty{padding:26px 14px}
+html.density-compact .empty .big{font-size:24px}
+/* AI command results */
+html.density-compact .stepitem{gap:9px;padding:8px 0}
+html.density-compact .stepitem .st-ic{width:24px;height:24px}
+html.density-compact .deleggrid{gap:8px}
+html.density-compact .delegcard{padding:10px;border-radius:6px}
+html.density-compact .verifybox,html.density-compact .approvebox{padding:10px 12px;line-height:1.5;border-radius:6px}
+html.density-compact .clarifybox{padding:11px;margin-bottom:10px;border-radius:6px}
+html.density-compact pre.json{padding:10px;border-radius:6px}
+/* Setup tree + grids (inline styles need !important) */
+html.density-compact .setupgrid button[data-setup]{padding:4px 8px!important;min-height:27px!important;font-size:13px;line-height:1.35}
+html.density-compact .setupgrid>.card{top:82px!important}
+@media(min-width:861px){html.density-compact .setupgrid{grid-template-columns:220px 1fr!important;gap:10px!important}}
+@media(min-width:1021px){html.density-compact .flowgrid{grid-template-columns:190px 1fr 270px!important;gap:10px!important}}
+/* tame the roomiest inline spacing in templates */
+html.density-compact .wrap [style*="margin-bottom:12px"],html.density-compact .wrap [style*="margin-bottom:13px"]{margin-bottom:10px!important}
+html.density-compact .wrap [style*="margin-top:12px"],html.density-compact .wrap [style*="margin-top:13px"],html.density-compact .wrap [style*="margin-top:14px"],html.density-compact .wrap [style*="margin-top:15px"]{margin-top:10px!important}
+html.density-compact .wrap [style*="padding:14px"]{padding:12px!important}
+html.density-compact .wrap [style*="padding:18px"]{padding:13px!important}
+@media(max-width:680px){html.density-compact .lvtools .searchbox input{width:140px}html.density-compact .wrap{padding:8px}}
 </style>
 </head>
 <body>
@@ -556,7 +717,7 @@ function barChart(rows,color){var max=Math.max.apply(null,rows.map(function(r){r
  return rows.map(function(r){return '<div class="bar-row"><span class="mut">'+esc(r[0])+'</span><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(r[1]/max*100)+'%;'+(color?'background:'+color:'')+'"></div></div><b>'+esc(r[2]!=null?r[2]:r[1])+'</b></div>'}).join("")}
 function donut(parts){var total=parts.reduce(function(s,p){return s+p[1]},0)||1;var acc=0;var cols=["#0066ff","#00c2ff","#6b3fa0","#f59e0b","#2e844a","#ba0517"];
  var segs=parts.map(function(p,i){var a=acc/total*360;acc+=p[1];var b=acc/total*360;return cols[i%6]+" "+a+"deg "+b+"deg"}).join(",");
- return '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="width:132px;height:132px;border-radius:50%;background:conic-gradient('+segs+');display:grid;place-items:center;flex:none"><div style="width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center"><div><b style="font-size:19px;color:var(--navy)">'+total+'</b><div class="mut small">total</div></div></div></div><div class="legend" style="flex-direction:column;gap:7px">'+parts.map(function(p,i){return '<span><i style="background:'+cols[i%6]+'"></i>'+esc(p[0])+' — <b>'+p[1]+'</b></span>'}).join("")+'</div></div>'}
+ return '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div style="width:104px;height:104px;border-radius:50%;background:conic-gradient('+segs+');display:grid;place-items:center;flex:none"><div style="width:62px;height:62px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center"><div><b style="font-size:19px;color:var(--navy)">'+total+'</b><div class="mut small">total</div></div></div></div><div class="legend" style="flex-direction:column;gap:7px">'+parts.map(function(p,i){return '<span><i style="background:'+cols[i%6]+'"></i>'+esc(p[0])+' — <b>'+p[1]+'</b></span>'}).join("")+'</div></div>'}
 function pageHead(type,title,sub,actions){
  return '<div class="pagehead">'+(type?objIcon(type,"lg"):"")+'<div><div class="crumb">'+esc(UI.app)+' Cloud</div><h1>'+esc(title)+'</h1>'+(sub?'<div class="mut">'+esc(sub)+'</div>':"")+'</div><div class="sp"></div>'+(actions||"")+'</div>';
 }
@@ -2645,12 +2806,15 @@ function bindHeader(){
   {label:"Integrations Hub",fn:function(){go("setup");setTimeout(function(){setupGo("integrations")},40)}},
   {label:"Web-to-Lead",fn:function(){go("setup");setTimeout(function(){setupGo("webtolead")},40)}}
  ])};
+ window.setDensity=function(d){document.documentElement.className=d==="comfortable"?"density-comfortable":"density-compact";try{localStorage.setItem("nuraxo-density",d)}catch(e){}toast("Display density set to "+(d==="comfortable"?"Comfortable":"Compact")+".","success")};
  $("#avatarBtn").onclick=function(e){
   ensureSetup();
   showMenu(e.currentTarget,[
    {label:DB.setup.currentUser+" — "+(DB.setup.users.filter(function(u){return u.name===DB.setup.currentUser})[0]||{}).profile,fn:function(){}},
    {label:"My Profile (Users)",fn:function(){go("setup");setTimeout(function(){setupGo("users")},40)}},
    {label:"Switch User (Login As)",fn:function(){go("setup");setTimeout(function(){setupGo("users")},40)}},
+   {label:"Display Density: Compact"+(document.documentElement.className.indexOf("comfortable")>-1?"":" ✓"),fn:function(){setDensity("compact")}},
+   {label:"Display Density: Comfortable"+(document.documentElement.className.indexOf("comfortable")>-1?" ✓":""),fn:function(){setDensity("comfortable")}},
    {label:"Reset Demo Data",fn:resetDemo}
   ])};
  $$("[data-util]").forEach(function(b){b.onclick=function(){toggleDrawer(b.dataset.util)}});
