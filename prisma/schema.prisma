@@ -1,0 +1,695 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+// ---------- Identity, profiles, roles, permissions ----------
+
+model Role {
+  id       String  @id @default(cuid())
+  code     String  @unique
+  name     String  @unique
+  parentId String?
+  parent   Role?   @relation("RoleHierarchy", fields: [parentId], references: [id])
+  children Role[]  @relation("RoleHierarchy")
+  users    User[]
+}
+
+model Profile {
+  id          String             @id @default(cuid())
+  code        String             @unique
+  name        String             @unique
+  agentCreate Boolean            @default(false)
+  agentRun    Boolean            @default(true)
+  users       User[]
+  permissions ObjectPermission[]
+}
+
+model ObjectPermission {
+  id         String  @id @default(cuid())
+  profileId  String
+  profile    Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  objectName String
+  canCreate  Boolean @default(false)
+  canRead    Boolean @default(true)
+  canUpdate  Boolean @default(false)
+  canDelete  Boolean @default(false)
+  viewAll    Boolean @default(false)
+  modifyAll  Boolean @default(false)
+
+  @@unique([profileId, objectName])
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  code               String              @unique
+  name               String
+  username           String              @unique
+  email              String              @unique
+  title              String?
+  department         String?
+  phone              String?
+  active             Boolean             @default(true)
+  frozen             Boolean             @default(false)
+  lastLoginAt        DateTime?
+  profileId          String?
+  profile            Profile?            @relation(fields: [profileId], references: [id])
+  roleId             String?
+  role               Role?               @relation(fields: [roleId], references: [id])
+  managerId          String?
+  manager            User?               @relation("UserManager", fields: [managerId], references: [id])
+  reports            User[]              @relation("UserManager")
+  permissionSets     UserPermissionSet[]
+  groupMembers       GroupMember[]
+  ownedLeads         Lead[]              @relation("LeadOwner")
+  ownedAccounts      Account[]           @relation("AccountOwner")
+  ownedContacts      Contact[]           @relation("ContactOwner")
+  ownedOpportunities Opportunity[]       @relation("OpportunityOwner")
+  ownedCases         Case[]              @relation("CaseOwner")
+  ownedCampaigns     Campaign[]          @relation("CampaignOwner")
+  ownedTasks         Task[]              @relation("TaskOwner")
+  loginHistory       LoginHistory[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([profileId])
+  @@index([roleId])
+  @@index([managerId])
+}
+
+model PermissionSet {
+  id          String              @id @default(cuid())
+  code        String              @unique
+  name        String              @unique
+  description String?
+  users       UserPermissionSet[]
+}
+
+model UserPermissionSet {
+  userId          String
+  permissionSetId String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionSet   PermissionSet @relation(fields: [permissionSetId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionSetId])
+}
+
+model Group {
+  id          String        @id @default(cuid())
+  name        String
+  type        String // Public Group | Queue
+  description String?
+  members     GroupMember[]
+
+  @@unique([name, type])
+}
+
+model GroupMember {
+  groupId String
+  userId  String
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+}
+
+// ---------- Sales Cloud ----------
+
+model Account {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  name           String
+  industry       String?
+  type           String        @default("Prospect")
+  revenue        Float?
+  employees      Int?
+  city           String?
+  phone          String?
+  health         String        @default("Healthy")
+  ownerId        String?
+  owner          User?         @relation("AccountOwner", fields: [ownerId], references: [id])
+  contacts       Contact[]
+  opportunities  Opportunity[]
+  cases          Case[]
+  convertedLeads Lead[]        @relation("LeadConvertedAccount")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([name])
+  @@index([ownerId])
+  @@index([type, health])
+}
+
+model Contact {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  name           String
+  title          String?
+  email          String?
+  phone          String?
+  accountId      String?
+  account        Account?      @relation(fields: [accountId], references: [id])
+  ownerId        String?
+  owner          User?         @relation("ContactOwner", fields: [ownerId], references: [id])
+  cases          Case[]
+  opportunities  Opportunity[]
+  convertedLeads Lead[]        @relation("LeadConvertedContact")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([email])
+  @@index([accountId])
+  @@index([ownerId])
+  @@index([name])
+}
+
+model Lead {
+  id                 String   @id @default(cuid())
+  code               String   @unique
+  name               String
+  company            String
+  title              String?
+  email              String?
+  phone              String?
+  status             String   @default("New")
+  rating             String   @default("Warm")
+  score              Int      @default(50)
+  source             String   @default("Web")
+  industry           String?
+  employees          Int?
+  country            String?
+  ownerId            String?
+  owner              User?    @relation("LeadOwner", fields: [ownerId], references: [id])
+  ownerName          String   @default("Unassigned")
+  convertedAccountId String?
+  convertedAccount   Account? @relation("LeadConvertedAccount", fields: [convertedAccountId], references: [id])
+  convertedContactId String?
+  convertedContact   Contact? @relation("LeadConvertedContact", fields: [convertedContactId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([status, rating])
+  @@index([email])
+  @@index([ownerId])
+  @@index([company])
+  @@index([name])
+  @@index([createdAt])
+  @@index([score])
+}
+
+model Opportunity {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  name           String
+  amount         Float     @default(0)
+  stage          String    @default("Discovery")
+  probability    Int       @default(10)
+  closeDate      DateTime?
+  type           String    @default("New Business")
+  lastActivityAt DateTime?
+  accountId      String?
+  account        Account?  @relation(fields: [accountId], references: [id])
+  contactId      String?
+  contact        Contact?  @relation(fields: [contactId], references: [id])
+  ownerId        String?
+  owner          User?     @relation("OpportunityOwner", fields: [ownerId], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([stage])
+  @@index([accountId])
+  @@index([ownerId])
+  @@index([closeDate])
+}
+
+// ---------- Service Cloud ----------
+
+model Case {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  subject   String
+  status    String    @default("New")
+  priority  String    @default("Medium")
+  origin    String    @default("Web")
+  slaHours  Int       @default(24)
+  csat      Int?
+  accountId String?
+  account   Account?  @relation(fields: [accountId], references: [id])
+  contactId String?
+  contact   Contact?  @relation(fields: [contactId], references: [id])
+  ownerId   String?
+  owner     User?     @relation("CaseOwner", fields: [ownerId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  closedAt  DateTime?
+
+  @@index([status, priority])
+  @@index([accountId])
+  @@index([contactId])
+  @@index([ownerId])
+  @@index([createdAt])
+}
+
+model KnowledgeArticle {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  category  String   @default("General")
+  body      String
+  views     Int      @default(0)
+  helpful   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([title])
+}
+
+// ---------- Marketing Cloud ----------
+
+model Campaign {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  type      String    @default("Email")
+  status    String    @default("Draft")
+  budget    Float     @default(0)
+  sent      Int       @default(0)
+  opens     Int       @default(0)
+  clicks    Int       @default(0)
+  leads     Int       @default(0)
+  revenue   Float     @default(0)
+  startDate DateTime?
+  ownerId   String?
+  owner     User?     @relation("CampaignOwner", fields: [ownerId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status])
+  @@index([ownerId])
+  @@index([name])
+}
+
+model Segment {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  criteria  String
+  members   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+model Journey {
+  id        String        @id @default(cuid())
+  name      String
+  status    String        @default("Draft")
+  entry     String
+  stats     String?
+  steps     JourneyStep[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model JourneyStep {
+  id        String  @id @default(cuid())
+  journeyId String
+  journey   Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  position  Int
+  type      String
+  label     String
+
+  @@index([journeyId, position])
+}
+
+// ---------- Activities ----------
+
+model Task {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  subject     String
+  status      String    @default("Not Started")
+  priority    String    @default("Medium")
+  dueDate     DateTime?
+  relatedType String?
+  relatedId   String?
+  relatedName String?
+  ownerId     String?
+  owner       User?     @relation("TaskOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, dueDate])
+  @@index([ownerId])
+  @@index([relatedType, relatedId])
+}
+
+model Activity {
+  id          String   @id @default(cuid())
+  actorName   String
+  isAgent     Boolean  @default(false)
+  agentId     String?
+  agent       Agent?   @relation(fields: [agentId], references: [id])
+  text        String
+  relatedType String?
+  relatedId   String?
+  relatedName String?
+  createdAt   DateTime @default(now())
+
+  @@index([agentId])
+  @@index([createdAt])
+  @@index([relatedType, relatedId])
+}
+
+// ---------- Agents & AI Command Center ----------
+
+model Agent {
+  id              String          @id @default(cuid())
+  code            String          @unique
+  name            String
+  cloud           String
+  role            String
+  color           String          @default("#0066ff")
+  enabled         Boolean         @default(true)
+  activated       Boolean         @default(true)
+  autonomy        String          @default("Act with approval")
+  instructions    String
+  status          String          @default("idle")
+  tasksDone       Int             @default(0)
+  version         Int             @default(1)
+  canDelete       Boolean         @default(false)
+  canSendExternal Boolean         @default(true)
+  canAdmin        Boolean         @default(false)
+  tools           AgentTool[]
+  rules           AgentRule[]
+  runs            AgentRun[]
+  activities      Activity[]
+  promptHistory   PromptHistory[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([cloud, status])
+  @@index([name])
+}
+
+model AgentTool {
+  id      String @id @default(cuid())
+  agentId String
+  agent   Agent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  name    String
+
+  @@unique([agentId, name])
+}
+
+model AgentRule {
+  id        String   @id @default(cuid())
+  agentId   String
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  kind      String   @default("training") // training | learned | skill
+  text      String
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+model AgentRun {
+  id           String     @id @default(cuid())
+  agentId      String
+  agent        Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  parentRunId  String?
+  parentRun    AgentRun?  @relation("RunDelegation", fields: [parentRunId], references: [id])
+  childRuns    AgentRun[] @relation("RunDelegation")
+  task         String
+  status       String     @default("running") // running | completed | failed | awaiting_approval
+  output       String?
+  verification Json?
+  startedAt    DateTime   @default(now())
+  finishedAt   DateTime?
+
+  @@index([agentId, status])
+  @@index([startedAt])
+  @@index([parentRunId])
+}
+
+model PromptHistory {
+  id           String   @id @default(cuid())
+  prompt       String
+  intent       String?
+  agentId      String?
+  agent        Agent?   @relation(fields: [agentId], references: [id])
+  plan         Json?
+  result       String?
+  verification Json?
+  status       String   @default("completed")
+  createdAt    DateTime @default(now())
+
+  @@index([agentId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+model ApprovalProcess {
+  id           String            @id @default(cuid())
+  code         String            @unique
+  name         String
+  objectName   String
+  approverName String
+  active       Boolean           @default(true)
+  requests     ApprovalRequest[]
+}
+
+model ApprovalRequest {
+  id            String           @id @default(cuid())
+  processId     String?
+  process       ApprovalProcess? @relation(fields: [processId], references: [id])
+  recordName    String
+  actionType    String           @default("manual") // delete | update | send | manual
+  actionPayload Json?
+  requestedBy   String
+  status        String           @default("Pending") // Pending | Approved | Rejected
+  decidedBy     String?
+  decidedAt     DateTime?
+  createdAt     DateTime         @default(now())
+
+  @@index([status, createdAt])
+  @@index([processId])
+}
+
+// ---------- Automation: flows, templates, integrations ----------
+
+model Flow {
+  id         String        @id @default(cuid())
+  code       String        @unique
+  name       String
+  type       String        @default("Record-Triggered")
+  status     String        @default("Draft")
+  version    Int           @default(1)
+  objectName String?
+  trigger    String?
+  schedule   String?
+  runsCount  Int           @default(0)
+  elements   FlowElement[]
+  runs       FlowRun[]
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([status])
+  @@index([objectName, trigger])
+}
+
+model FlowElement {
+  id       String @id @default(cuid())
+  flowId   String
+  flow     Flow   @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  position Int
+  type     String
+  label    String
+  config   Json?
+
+  @@index([flowId, position])
+}
+
+model FlowRun {
+  id         String   @id @default(cuid())
+  flowId     String
+  flow       Flow     @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  recordName String
+  status     String   @default("Completed")
+  detail     String?
+  createdAt  DateTime @default(now())
+
+  @@index([flowId, createdAt])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  channel   String   @default("Email") // Email | WhatsApp
+  subject   String?
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Integration {
+  id          String             @id @default(cuid())
+  key         String             @unique
+  name        String
+  description String?
+  color       String             @default("#0176d3")
+  connected   Boolean            @default(false)
+  config      Json? // non-secret configuration only; credentials are never stored here
+  events      IntegrationEvent[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model IntegrationEvent {
+  id            String       @id @default(cuid())
+  integrationId String?
+  integration   Integration? @relation(fields: [integrationId], references: [id])
+  event         String
+  status        String       @default("logged") // logged | simulated | sent | failed
+  detail        String?
+  createdAt     DateTime     @default(now())
+
+  @@index([integrationId, createdAt])
+}
+
+model AutomationLog {
+  id        String   @id @default(cuid())
+  source    String
+  event     String
+  detail    String?
+  createdAt DateTime @default(now())
+}
+
+model WebSubmission {
+  id        String   @id @default(cuid())
+  kind      String // lead | case
+  payload   Json
+  status    String   @default("processed")
+  leadId    String?
+  caseId    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+// ---------- Setup / admin ----------
+
+model SetupItem {
+  id          String   @id @default(cuid())
+  category    String // publicGroups | queues | workflowRules | escalationRules | autoResponse | customLabels | duplicateRules | holidays | recordTypes | pageLayouts | triggers | lightningPages
+  name        String
+  description String?
+  members     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+}
+
+model OrgSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value Json
+}
+
+model SharingSetting {
+  id         String @id @default(cuid())
+  objectName String @unique
+  access     String
+}
+
+model CustomObject {
+  id        String         @id @default(cuid())
+  apiName   String         @unique
+  label     String
+  fields    CustomField[]
+  records   CustomRecord[]
+  createdAt DateTime       @default(now())
+}
+
+model CustomField {
+  id             String        @id @default(cuid())
+  objectName     String
+  customObjectId String?
+  customObject   CustomObject? @relation(fields: [customObjectId], references: [id], onDelete: Cascade)
+  key            String
+  label          String
+  type           String        @default("Text")
+  required       Boolean       @default(false)
+
+  @@unique([objectName, key])
+}
+
+model CustomRecord {
+  id             String       @id @default(cuid())
+  customObjectId String
+  customObject   CustomObject @relation(fields: [customObjectId], references: [id], onDelete: Cascade)
+  data           Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([customObjectId, createdAt])
+}
+
+model ValidationRule {
+  id         String  @id @default(cuid())
+  code       String  @unique
+  name       String
+  objectName String
+  formula    String
+  error      String
+  active     Boolean @default(true)
+}
+
+model SavedDashboard {
+  id        String   @id @default(cuid())
+  name      String
+  config    Json
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorName  String
+  action     String
+  entityType String?
+  entityId   String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorName])
+  @@index([entityType, entityId])
+}
+
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  userName  String
+  ip        String?
+  status    String
+  browser   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model OrgNote {
+  id        String   @id @default(cuid())
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
