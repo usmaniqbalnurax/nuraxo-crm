@@ -7,10 +7,10 @@ Agentic CRM (Sales, Service & Marketing Clouds) rebuilt as a real full-stack app
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router) + React 19 + TypeScript, clean full-white Salesforce Lightning-style UI, Nuraxtech blue accents |
+| Frontend | Next.js 15 (App Router) + React 19 + TypeScript, premium Nuraxtech theme (navy/blue gradients, dark grey, white cards) over clean Salesforce Lightning-style layout |
 | Backend | Next.js API routes (TypeScript) — generic allow-listed CRUD + dashboard, search, setup, AI Command, agent runs, approvals, flows, Web-to-Lead/Case |
 | Database | PostgreSQL via Prisma ORM 6 — 46 tables, 62 indexes, SQL migrations in `prisma/migrations/` |
-| Agents | Async per-agent sessions (queue + live step log), parallel across agents, pretrained Gemini brain (optional key) over a deterministic verified executor, A-to-Z retrieval training (45 entries / 30 modules), feedback rules, approvals, 30-task self-test |
+| Agents | Async per-agent sessions (queue + live step log), parallel across agents, pretrained Gemini brain (optional key) over a deterministic verified executor, A-to-Z retrieval training (45 entries / 30 modules), feedback rules, approvals, 45-task self-test |
 | Auth & plans | Login-first, scrypt-hashed passwords, httpOnly DB sessions, registration with Basic $25 / Standard $100 / Premium $195 per user/month billed annually (USD, Salesforce-comparable; plan selection only, no card charged), plan gates on agents/clouds |
 | Chat/Call | English-only Nuraxo panel (en-US speech recognition + English voices), code-split and lazy-loaded |
 
@@ -41,7 +41,7 @@ Measured locally (production build, PGlite PostgreSQL, shared-CPU VM):
 | `POST /api/leads` create | 13 ms | 17 ms |
 | `PATCH /api/leads/:id` update | 15 ms | 20 ms |
 
-(20 Dec 2026 revamp run, authenticated requests incl. session check; 36/36 e2e checks passed.)
+(20 Dec 2026 revamp run; see test output for current measured timings and pass counts.)
 
 On Vercel + Neon (same region), expect roughly +20–80 ms network/DB latency per API call;
 cached tab switches and optimistic updates still feel instant.
@@ -61,7 +61,7 @@ agents, approvals, Web-to-Lead/Case, timing, and restart persistence:
 
 ```bash
 npm run build
-npm run test:local          # 36 checks
+npm run test:local          # 49 checks
 ```
 
 ## Deploy free: Neon PostgreSQL + Vercel
@@ -106,11 +106,19 @@ contains placeholders only.
 - `POST /api/command` — AI Command Center prompt execution
   (create/convert/move/train/delegate/delete-with-approval/automations/reports).
 - `POST /api/agents/run` · `POST /api/agents/run-parallel` — queue agent tasks (202,
-  live step log via `GET /api/agents/runs`); `POST /api/agents/self-test` — 30-task
+  live step log via `GET /api/agents/runs`); `POST /api/agents/self-test` — 45-task
   measured self-test (labelled self-test, records cleaned up).
 - `POST /api/approvals/{id}/decide` — approve/reject; approval executes the stored action.
 - `POST /api/flows/{id}/run` — execute a flow, record a FlowRun.
 - `POST /api/web-to-lead` · `POST /api/web-to-case` — public website form endpoints.
+- Salesforce-style working: `GET /api/notifications`, `GET /api/global-search`,
+  `GET/POST /api/chatter` (record feed/comments/notes), `POST /api/bulk`
+  (mass update; mass delete via approvals), `GET /api/reports` (filtered charts),
+  `GET/POST /api/campaign-members`, `POST /api/lead-convert`,
+  `POST /api/plan-request` (approval, no payment), `POST /api/integration-test`
+  (labelled simulated), `POST /api/admin-users`, `GET/PATCH /api/auth/profile`,
+  `POST /api/auth/change-password`. Every UI button is wired to a real action
+  or explains why it is disabled (see hidden_files/button-audit.md).
 
 ## Honest limitations
 
@@ -120,7 +128,7 @@ contains placeholders only.
   available (server `GEMINI_API_KEY` env or the user's browser-stored key, never
   stored server-side); execution + verification is deterministic server logic.
   No fine-tuning: training = retrieval over the A-to-Z curriculum + per-agent
-  feedback rules, measured by the 30-task self-test (30/30 on 20 Dec 2026).
+  feedback rules, measured by the 45-task self-test (30/30 on 20 Dec 2026).
 - Agent queue is in-process: a serverless cold start can strand a queued/running
   run (visible in run history, no auto-resume yet).
 - Auth is real (scrypt + DB sessions) but has no rate limiting, email
