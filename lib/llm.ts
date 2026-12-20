@@ -37,10 +37,22 @@ export function resolveGeminiKey(headerKey?: string | null): string | null {
   return header ? header : null;
 }
 
+/**
+ * Candidate keys in priority order: server env first, then the per-request
+ * browser key. The caller tries each until one parses, so an invalid env
+ * key cannot mask a valid browser key (and vice versa). Keys are used
+ * transiently only — never logged, stored or returned.
+ */
+export function resolveGeminiKeys(headerKey?: string | null): string[] {
+  const keys = [process.env.GEMINI_API_KEY?.trim(), headerKey?.trim()]
+    .filter((k): k is string => Boolean(k));
+  return [...new Set(keys)];
+}
+
 export const INTENT_ACTIONS = [
   "create", "update", "convert_lead", "move_stage", "close_case",
   "complete_task", "search", "report", "train", "remember", "recall_rules",
-  "delegate", "build_flow", "create_agent", "create_user", "delete",
+  "delegate", "build_flow", "create_agent", "create_user", "delete", "assign",
   "send_message", "knowledge_qa", "set_autonomy", "clarify", "agent_work",
 ] as const;
 
@@ -89,6 +101,7 @@ knowledge, segments, journeys, agents, users, flows.
 - agent_work: topic one of qualify|triage|forecast|campaigns|data_quality|overview
 - train: targetName = agent name/code, text = rule. remember: text = fact to store.
 - delegate: targetName = agent name/code, text = task for that agent
+- assign: entity + targetCode/targetName + fields.owner = user name to assign to
 - build_flow: text = automation goal. create_agent: fields {name, cloud}.
 - create_user: fields {name, email}. delete: entity + targetCode/targetName.
 - send_message: fields {channel: "email"|"whatsapp", recipient}, text = message
@@ -188,7 +201,7 @@ Task: ${opts.task}`;
     };
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
     if (!text) return null;
-    return sanitize(JSON.parse(text));
+    return sanitize(JSON.parse(text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")));
   } catch {
     return null;
   }

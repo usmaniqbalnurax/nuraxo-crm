@@ -90,6 +90,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
   "validation-rules": R("validationRule", ["name","objectName","formula","error","active"], ["name","code"], { codePrefix: "VR", codeStart: 3, orderBy: { code: "asc" } }),
   dashboards: R("savedDashboard", ["name","config"], ["name"]),
   notes: R("orgNote", ["body"], ["body"]),
+  "sharing-settings": R("sharingSetting", ["objectName","access"], ["objectName"], { orderBy: { objectName: "asc" } }),
+  "org-settings": R("orgSetting", ["key","value"], ["key"], { orderBy: { key: "asc" } }),
 };
 
 const NUMERIC = new Set(["score","employees","revenue","amount","probability","slaHours","csat","budget","sent","opens","clicks","leads","members","views","helpful"]);

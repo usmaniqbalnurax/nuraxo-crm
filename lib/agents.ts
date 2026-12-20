@@ -1,7 +1,8 @@
 import { prisma } from "./prisma";
 import { RESOURCES, audit, cleanInput, delegate, nextCode, type ResourceDef } from "./resources";
 import { retrieveKnowledge, trainingCoverage } from "./knowledge";
-import { brainLabel, parseTaskWithGemini, type IntentPlan } from "./llm";
+import { brainLabel, parseTaskWithGemini, resolveGeminiKeys, type IntentPlan } from "./llm";
+import { planLimits } from "./plans";
 
 /**
  * Server-side agent + AI Command Center execution.
@@ -35,11 +36,16 @@ export type RunStep = {
 export type AgentResult = { output: string; verification: Record<string, unknown> };
 
 export type RunOptions = {
-  /** Transient Gemini key (env or x-gemini-key header). Never stored/logged. */
+  /** Transient browser Gemini key (x-gemini-key header). Never stored/logged.
+   *  The server env key is resolved inside executeTask and tried first. */
   geminiKey?: string | null;
   parentRunId?: string;
   /** Self-test / reproducibility: skip the LLM even if a key exists. */
   forceDeterministic?: boolean;
+  /** Acting user's plan, for agent-limit enforcement on create_agent. */
+  userPlan?: string;
+  /** Agent ids already in this delegation chain (cycle guard). */
+  delegationChain?: string[];
 };
 
 type AgentRow = { id: string; name: string; code: string; cloud: string; enabled: boolean };
@@ -54,6 +60,10 @@ export async function resolveAgent(ref: string): Promise<AgentRow | null> {
   return (
     (await prisma.agent.findUnique({ where: { id: clean } }).catch(() => null)) ??
     (await prisma.agent.findUnique({ where: { code: clean.toUpperCase() } }).catch(() => null)) ??
+    (await prisma.agent.findFirst({
+      where: { name: { equals: clean, mode: "insensitive" } },
+      orderBy: { code: "asc" },
+    })) ??
     (await prisma.agent.findFirst({
       where: { name: { contains: clean, mode: "insensitive" } },
       orderBy: { code: "asc" },
@@ -160,6 +170,47 @@ async function findRecord(entity: string, targetCode?: string, targetName?: stri
   return null;
 }
 
+/**
+ * Resolve a mutation target. A code is exact. A name must match exactly one
+ * record (exact-name match wins); multiple partial matches are ambiguous and
+ * must become a clarification, never a guessed write/delete.
+ */
+async function findRecordUnique(entity: string, targetCode?: string, targetName?: string) {
+  const def = RESOURCES[entity];
+  if (!def) return { row: null, ambiguous: [] as Record<string, unknown>[] };
+  const d = delegate(def);
+  if (targetCode) {
+    const byCode = await d.findFirst({ where: { code: targetCode.toUpperCase() } }).catch(() => null);
+    if (byCode) return { row: byCode, ambiguous: [] };
+  }
+  if (targetName) {
+    const f = NAME_FIELD[entity] ?? "name";
+    const exact = await d.findMany({
+      where: { [f]: { equals: targetName, mode: "insensitive" } },
+      orderBy: { createdAt: "desc" }, take: 6,
+    }).catch(() => []);
+    if (exact.length === 1) return { row: exact[0], ambiguous: [] };
+    if (exact.length > 1) return { row: null, ambiguous: exact };
+    const partial = await d.findMany({
+      where: { [f]: { contains: targetName, mode: "insensitive" } },
+      orderBy: { createdAt: "desc" }, take: 6,
+    }).catch(() => []);
+    if (partial.length === 1) return { row: partial[0], ambiguous: [] };
+    if (partial.length > 1) return { row: null, ambiguous: partial };
+  }
+  return { row: null, ambiguous: [] };
+}
+
+function ambiguousResult(intentName: string, plan: string[], entity: string, target: string, rows: Record<string, unknown>[]): IntentResult {
+  const list = rows.map((r) => `${r.code ?? r.id} ${displayName(entity, r)}`).join("; ");
+  return {
+    intent: intentName, plan,
+    result: `"${target}" matches ${rows.length} ${entity}: ${list}. Which one? Re-run with the record code — I won't guess. Nothing changed.`,
+    verification: { ambiguous: true, changed: false, candidates: rows.map((r) => r.code ?? r.id) },
+    status: "needs_clarification",
+  };
+}
+
 function titleCase(v: string): string {
   return v.trim().replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -170,6 +221,52 @@ const FIELD_ALIASES: Record<string, string> = {
   stage_name: "stage", lead_status: "status", case_status: "status",
 };
 
+/** Allowed values for enum-like fields; anything else is a clarification. */
+const ENUM_VALUES: Record<string, Record<string, string[]>> = {
+  leads: {
+    status: ["New", "Working", "Nurturing", "Qualified", "Converted", "Unqualified"],
+    rating: ["Hot", "Warm", "Cold"],
+  },
+  accounts: {
+    type: ["Prospect", "Customer", "Partner"],
+    health: ["Healthy", "At Risk", "Critical"],
+  },
+  opportunities: {
+    stage: ["Discovery", "Qualification", "Proposal", "Negotiation", "Closed Won", "Closed Lost"],
+    type: ["New Business", "Existing Business", "Renewal", "Upsell"],
+  },
+  cases: {
+    status: ["New", "Working", "Escalated", "Closed"],
+    priority: ["Critical", "High", "Medium", "Low"],
+  },
+  tasks: {
+    status: ["Not Started", "In Progress", "Completed"],
+    priority: ["Critical", "High", "Medium", "Low"],
+  },
+  campaigns: {
+    status: ["Draft", "Active", "Paused", "Completed"],
+    type: ["Email", "WhatsApp", "Social", "Event"],
+  },
+};
+
+/** Canonical enum spelling (e.g. "whatsapp" -> "WhatsApp", "closed won" -> "Closed Won"). */
+function canonicalEnum(entity: string, key: string, v: string): string {
+  const allowed = ENUM_VALUES[entity]?.[key];
+  const hit = allowed?.find((a) => a.toLowerCase() === v.trim().toLowerCase());
+  return hit ?? titleCase(v);
+}
+
+/** Returns a clarification message when a provided enum value is not allowed. */
+function enumError(entity: string, data: Record<string, unknown>): string | null {
+  for (const [field, allowed] of Object.entries(ENUM_VALUES[entity] ?? {})) {
+    const v = data[field];
+    if (typeof v === "string" && v && !allowed.includes(v)) {
+      return `"${v}" is not a valid ${entity.replace(/s$/, "")} ${field}. Valid values: ${allowed.join(", ")}. Nothing changed.`;
+    }
+  }
+  return null;
+}
+
 /** Whitelist + coerce intent fields for an entity (never raw LLM output). */
 function cleanFields(entity: string, fields?: Record<string, string | number>) {
   const def = RESOURCES[entity];
@@ -177,7 +274,11 @@ function cleanFields(entity: string, fields?: Record<string, string | number>) {
   const mapped: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
     const key = FIELD_ALIASES[k] ?? k;
-    mapped[key] = ENUM_FIELDS.has(key) && typeof v === "string" ? titleCase(v) : v;
+    // Foreign keys are resolved by the executor from names/codes, never
+    // taken raw from a prompt or LLM plan (invented ids would fail or,
+    // worse, link the wrong record).
+    if (/Id$/.test(key)) continue;
+    mapped[key] = ENUM_FIELDS.has(key) && typeof v === "string" ? canonicalEnum(entity, key, v) : v;
   }
   return cleanInput(def, mapped);
 }
@@ -360,7 +461,15 @@ export function parseDeterministic(prompt: string): IntentPlan {
     return { action: "train", targetName: m[1].trim(), text: m[2].trim(), summary: `Store a training rule on ${m[1].trim()}.` };
   }
 
-  // Delegate
+  // Delegate: "delegate <task> to <AG-n|... Agent>" (greedy task so a task
+  // that itself contains "to AG-1" keeps its own target), and
+  // "delegate to <agent>: <task>".
+  if ((m = p.match(/delegate\s+to\s+(AG-\d+|[\w ]*?Agent)\s*[:,-]\s*(.+)$/i))) {
+    return { action: "delegate", targetName: m[1].trim(), text: m[2].trim(), summary: `Delegate to ${m[1].trim()} as a child run.` };
+  }
+  if ((m = p.match(/delegate\s+(.+)\s+to\s+(AG-\d+|[\w ]*?Agent)\s*$/i))) {
+    return { action: "delegate", text: m[1].trim(), targetName: m[2].trim(), summary: `Delegate to ${m[2].trim()} as a child run.` };
+  }
   if ((m = p.match(/delegate\s+(.+?)\s+to\s+(.+)$/i))) {
     return { action: "delegate", text: m[1].trim(), targetName: m[2].trim(), summary: `Delegate to ${m[2].trim()} as a child run.` };
   }
@@ -391,6 +500,35 @@ export function parseDeterministic(prompt: string): IntentPlan {
     };
   }
 
+  // Assign a record to a user: "assign task TK-7009 to Sara Khan"
+  if ((m = p.match(/assign\s+(lead|account|contact|opportunity|case|campaign|task)\s+([A-Z]{2}-\d+|.+?)\s+to\s+(.+)$/i))) {
+    const target = m[2].trim();
+    const code = target.match(CODE_RE)?.[1]?.toUpperCase();
+    return {
+      action: "assign", entity: normalizeEntity(m[1]),
+      targetCode: code, targetName: code ? undefined : target,
+      fields: { owner: m[3].trim() },
+      summary: `Assign ${m[1]} ${target} to ${m[3].trim()} and verify.`,
+    };
+  }
+  if ((m = p.match(/assign\s+([A-Z]{2}-\d+)\s+to\s+(.+)$/i))) {
+    const prefixEntity: Record<string, string> = {
+      LD: "leads", AC: "accounts", CT: "contacts", OP: "opportunities",
+      CS: "cases", CM: "campaigns", TK: "tasks",
+    };
+    const entity = prefixEntity[m[1].slice(0, 2).toUpperCase()];
+    if (entity) {
+      return {
+        action: "assign", entity, targetCode: m[1].toUpperCase(),
+        fields: { owner: m[2].trim() },
+        summary: `Assign ${m[1].toUpperCase()} to ${m[2].trim()} and verify.`,
+      };
+    }
+  }
+  if (/^assign\b/.test(lower)) {
+    return { action: "clarify", clarification: "Assign which record to whom? e.g. \"assign task TK-7009 to Sara Khan\"." };
+  }
+
   // Delete (sensitive)
   if ((m = p.match(/delete\s+(lead|account|contact|opportunity|case|campaign|task|agent|segment|journey|knowledge(?:\s+article)?|flow|user)\s+(.+)$/i))) {
     const entity = normalizeEntity(m[1].replace(/\s+article$/, ""));
@@ -414,7 +552,7 @@ export function parseDeterministic(prompt: string): IntentPlan {
   }
 
   // Move opportunity stage
-  if ((m = p.match(/move\s+(?:opportunity\s+)?([A-Z]{2}-\d+|.+?)\s+to\s+(discovery|qualification|proposal|negotiation|closed won|closed lost)\s*$/i))) {
+  if ((m = p.match(/move\s+(?:opportunity\s+)?([A-Z]{2}-\d+|.+?)\s+(?:stage\s+)?to\s+(discovery|qualification|proposal|negotiation|closed won|closed lost)\s*$/i))) {
     const target = m[1].trim();
     const code = target.match(CODE_RE)?.[1]?.toUpperCase();
     return { action: "move_stage", entity: "opportunities", targetCode: code, targetName: code ? undefined : target, fields: { stage: titleCase(m[2]) }, summary: `Move opportunity to ${titleCase(m[2])} and verify.` };
@@ -454,7 +592,15 @@ export function parseDeterministic(prompt: string): IntentPlan {
     fields.name = extractEmailPhone(m[1], fields);
     fields.company = extractEmailPhone(m[2], fields).replace(/\b(email|phone)\b/gi, "").trim();
     const rating = lower.match(/\b(hot|warm|cold)\b/);
-    if (rating) fields.rating = titleCase(rating[1]);
+    if (rating) {
+      fields.rating = titleCase(rating[1]);
+      const stripRating = (v: string) =>
+        v.replace(new RegExp(`,\\s*${rating[1]}\\s*,?`, "i"), " ")
+          .replace(new RegExp(`\\s+${rating[1]}$`, "i"), "")
+          .replace(/\s+/g, " ").replace(/[,\s]+$/, "").trim();
+      fields.name = stripRating(String(fields.name));
+      fields.company = stripRating(String(fields.company));
+    }
     return { action: "create", entity: "leads", fields, summary: `Create lead ${fields.name} at ${fields.company}, then verify.` };
   }
   if (/create\s+(?:a\s+)?lead\b/.test(lower)) {
@@ -536,6 +682,13 @@ export function parseDeterministic(prompt: string): IntentPlan {
     const field = entity === "opportunities" ? "stage" : "status";
     return { action: "update", entity, targetCode: m[2].toUpperCase(), fields: { [field]: titleCase(m[3]) }, summary: `Mark ${m[1]} ${m[2].toUpperCase()} ${titleCase(m[3])} and verify.` };
   }
+  if ((m = p.match(/(?:update|set|change)\s+(lead|account|contact|opportunity|case|campaign|task)\s+(.+?)\s+(status|rating|stage|priority|amount|score|email|phone|company|title|industry|city|budget|probability)\s+(?:to|=)\s+(.+)$/i))) {
+    return {
+      action: "update", entity: normalizeEntity(m[1]), targetName: m[2].trim(),
+      fields: { [m[3].toLowerCase()]: m[4].trim() },
+      summary: `Update ${m[1]} ${m[2].trim()} ${m[3]} and verify by read-back.`,
+    };
+  }
   if (/^(update|change|set)\b/.test(lower)) {
     return { action: "clarify", clarification: "Which record and field? e.g. \"update lead LD-1011 status to Qualified\"." };
   }
@@ -582,8 +735,21 @@ export function parseDeterministic(prompt: string): IntentPlan {
     return { action: "report", topic: "overview", summary: "Compute the org summary from live data." };
   }
 
-  // Fallback: agent reviews the org with the task noted (never guesses a write)
-  return { action: "agent_work", topic: "overview", text: p, summary: "Review the org and report verified counts." };
+  if (/\b(review|check|audit|inspect|look at|overview of)\b/.test(lower) &&
+      /\b(org|accounts?|leads?|cases?|pipeline|campaigns?|crm|business|everything)\b/.test(lower)) {
+    return { action: "agent_work", topic: "overview", text: p, summary: "Review the org and report verified counts." };
+  }
+
+  // Unknown/ambiguous: ask, never guess a record or an action.
+  return {
+    action: "clarify",
+    clarification:
+      `I couldn't map "${p}" to a CRM action, so nothing was changed. ` +
+      `Try e.g. "create lead Sara Khan at Acme", "update lead LD-1011 status to Qualified", ` +
+      `"search hot leads", "forecast the pipeline", "assign task TK-7009 to Sara Khan", ` +
+      `or ask a question like "how does web-to-lead work?".`,
+    summary: "Ask for clarification instead of guessing.",
+  };
 }
 
 // ---------- deterministic executor for an intent (LLM or parsed) ----------
@@ -596,7 +762,7 @@ export type IntentResult = {
   status: "completed" | "awaiting_approval" | "needs_clarification" | "failed";
 };
 
-type ExecCtx = { agent: AgentRow; task: string; runId?: string; geminiKey?: string | null };
+type ExecCtx = { agent: AgentRow; task: string; runId?: string; geminiKey?: string | null; userPlan?: string; delegationChain?: string[] };
 
 const REQUIRED: Record<string, string[]> = {
   leads: ["name", "company"],
@@ -613,8 +779,8 @@ const REQUIRED: Record<string, string[]> = {
 
 async function executeCreate(intent: IntentPlan, ctx: ExecCtx): Promise<IntentResult> {
   const entity = normalizeEntity(intent.entity);
-  if (!entity || !RESOURCES[entity]) {
-    return { intent: "create", plan: ["Validate entity"], result: `I don't know how to create "${intent.entity}". Supported: leads, accounts, contacts, opportunities, cases, campaigns, tasks, knowledge, segments, journeys.`, verification: { created: false }, status: "needs_clarification" };
+  if (!entity || !REQUIRED[entity]) {
+    return { intent: "create", plan: ["Validate entity"], result: `I don't create "${intent.entity ?? "that"}" records directly. Supported: leads, accounts, contacts, opportunities, cases, campaigns, tasks, knowledge, segments, journeys (agents, users and flows have their own commands).`, verification: { created: false }, status: "needs_clarification" };
   }
   const raw = intent.fields ?? {};
   const missing = (REQUIRED[entity] ?? []).filter((f) => !String(raw[f] ?? "").trim());
@@ -627,6 +793,10 @@ async function executeCreate(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
   }
   const def = RESOURCES[entity];
   const data = cleanFields(entity, raw);
+  const badEnum = enumError(entity, data);
+  if (badEnum) {
+    return { intent: `create_${entity}`, plan: ["Validate field values"], result: badEnum, verification: { created: false }, status: "needs_clarification" };
+  }
   if (["contacts", "opportunities", "cases"].includes(entity)) await linkAccount(data, raw);
   if (["leads", "accounts", "contacts", "opportunities", "cases", "campaigns", "tasks"].includes(entity) && !data.ownerId) {
     data.ownerId = await ownerId();
@@ -650,21 +820,44 @@ async function executeCreate(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
   const created: any = await withFreshCode(def, (code) =>
     delegate(def).create({ data: code ? { ...data, code } : data }),
   );
-  const verified = await delegate(def).findUnique({ where: { id: created.id } });
+  const verifiedRow = await delegate(def).findUnique({ where: { id: created.id } });
+  const nameField = NAME_FIELD[entity] ?? "name";
+  const verified = Boolean(verifiedRow) &&
+    String(verifiedRow[nameField] ?? "") === String(created[nameField] ?? "") &&
+    (created.code ? verifiedRow.code === created.code : true);
   await logActivity(ctx.agent.name, `Created ${entity.replace(/s$/, "")} ${created.code ?? ""} ${displayName(entity, created)}`.trim(), ctx.agent.id, displayName(entity, created));
   await audit(ctx.agent.name, `Created ${entity} ${created.code ?? created.id}`, entity, created.id);
   return {
     intent: `create_${entity.replace(/ies$/, "y").replace(/s$/, "")}`,
     plan: [intent.summary ?? `Create ${entity} record`, "Insert into PostgreSQL", "Read back to verify"],
     result: `Created ${entity.replace(/s$/, "")} ${created.code ? `${created.code}: ` : ""}${displayName(entity, created)}${entity === "leads" ? ` at ${created.company}` : ""}${entity === "opportunities" ? ` ($${Number(created.amount).toLocaleString()}, ${created.stage})` : ""}.`,
-    verification: { verified: Boolean(verified), id: created.id, code: created.code ?? null },
+    verification: { verified, id: created.id, code: created.code ?? null },
     status: "completed",
   };
 }
 
+const MUTATING_ACTIONS = new Set([
+  "create", "update", "convert_lead", "move_stage", "close_case", "complete_task",
+  "train", "remember", "delegate", "build_flow", "create_agent", "create_user",
+  "delete", "send_message", "assign",
+]);
+
 async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentResult> {
   const plan = [intent.summary ?? `Execute ${intent.action}`, "Execute against PostgreSQL", "Read back verification"];
   const autonomy = await getAutonomy();
+
+  // Suggest-only autonomy proposes; it never writes. (set_autonomy itself
+  // still works so the user can leave suggest mode; reads/reports run.)
+  const mutating = MUTATING_ACTIONS.has(intent.action) ||
+    (intent.action === "agent_work" && ["qualify", "triage"].includes(intent.topic ?? ""));
+  if (autonomy === "suggest" && mutating) {
+    return {
+      intent: `suggested_${intent.action}`, plan: ["Suggest only — no write"],
+      result: `Suggest-only mode: I would ${intent.summary ? intent.summary.charAt(0).toLowerCase() + intent.summary.slice(1) : `run ${intent.action}`} Nothing was changed. Set autonomy to sensitive to let agents execute.`,
+      verification: { suggested: true, executed: false, changed: false },
+      status: "completed",
+    };
+  }
 
   switch (intent.action) {
     case "clarify":
@@ -680,12 +873,15 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       const entity = normalizeEntity(intent.entity) ??
         (intent.action === "move_stage" ? "opportunities" : intent.action === "close_case" ? "cases" : intent.action === "complete_task" ? "tasks" : undefined);
       if (!entity) return { intent: intent.action, plan, result: "Which object should I update? e.g. \"update lead LD-1011 status to Qualified\".", verification: { updated: false }, status: "needs_clarification" };
-      const row = await findRecord(entity, intent.targetCode, intent.targetName);
+      const { row, ambiguous } = await findRecordUnique(entity, intent.targetCode, intent.targetName);
+      if (ambiguous.length) return ambiguousResult(intent.action, plan, entity, intent.targetName ?? "", ambiguous);
       if (!row) return { intent: intent.action, plan, result: `No ${entity.replace(/s$/, "")} found for ${intent.targetCode ?? intent.targetName ?? "that target"}. Nothing changed.`, verification: { found: false }, status: "completed" };
       const fields = { ...(intent.fields ?? {}) };
       if (intent.action === "close_case") fields.status = "Closed";
       if (intent.action === "complete_task") fields.status = "Completed";
       const data = cleanFields(entity, fields);
+      const badEnum = enumError(entity, data);
+      if (badEnum) return { intent: intent.action, plan, result: badEnum, verification: { updated: false }, status: "needs_clarification" };
       if (!Object.keys(data).length) {
         return { intent: intent.action, plan, result: `Which field of ${row.code ?? displayName(entity, row)} should change, and to what?`, verification: { updated: false }, status: "needs_clarification" };
       }
@@ -694,7 +890,10 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       if (entity === "opportunities") data.lastActivityAt = new Date();
       if (entity === "cases" && data.status === "Closed") data.closedAt = new Date();
       const updated = await delegate(RESOURCES[entity]).update({ where: { id: row.id }, data });
-      const verified = await delegate(RESOURCES[entity]).findUnique({ where: { id: row.id } });
+      const verifiedRow = await delegate(RESOURCES[entity]).findUnique({ where: { id: row.id } });
+      const verified = Boolean(verifiedRow) && Object.entries(data)
+        .filter(([k]) => !["lastActivityAt", "closedAt"].includes(k))
+        .every(([k, v]) => String(verifiedRow[k] ?? "") === String(v instanceof Date ? verifiedRow[k] : v ?? ""));
       const changes = Object.entries(data)
         .filter(([k]) => !["lastActivityAt", "closedAt"].includes(k))
         .map(([k, v]) => `${k} = ${String(v)}`).join(", ");
@@ -703,13 +902,56 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       return {
         intent: intent.action, plan,
         result: `Updated ${updated.code ?? displayName(entity, updated)} ${displayName(entity, updated)}: ${changes}. Verified by read-back.`,
-        verification: { verified: Boolean(verified), code: updated.code ?? null, ...Object.fromEntries(Object.entries(data).filter(([k]) => !["lastActivityAt", "closedAt"].includes(k)).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) },
+        verification: { verified, code: updated.code ?? null, ...Object.fromEntries(Object.entries(data).filter(([k]) => !["lastActivityAt", "closedAt"].includes(k)).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v])) },
+        status: "completed",
+      };
+    }
+
+    case "assign": {
+      const entity = normalizeEntity(intent.entity);
+      const ownerName = String(intent.fields?.owner ?? intent.fields?.ownerName ?? "").trim();
+      if (!entity || !["leads", "accounts", "contacts", "opportunities", "cases", "campaigns", "tasks"].includes(entity)) {
+        return { intent: "assign", plan, result: "Assign which object? e.g. \"assign task TK-7009 to Sara Khan\".", verification: { assigned: false }, status: "needs_clarification" };
+      }
+      if (!ownerName) {
+        return { intent: "assign", plan, result: "Assign to whom? Give a user name, e.g. \"assign task TK-7009 to Sara Khan\".", verification: { assigned: false }, status: "needs_clarification" };
+      }
+      const { row, ambiguous } = await findRecordUnique(entity, intent.targetCode, intent.targetName);
+      if (ambiguous.length) return ambiguousResult("assign", plan, entity, intent.targetName ?? "", ambiguous);
+      if (!row) return { intent: "assign", plan, result: `No ${entity.replace(/s$/, "")} found for ${intent.targetCode ?? intent.targetName ?? "that target"}. Nothing changed.`, verification: { found: false }, status: "completed" };
+      const users = await prisma.user.findMany({
+        where: { name: { contains: ownerName, mode: "insensitive" } },
+        orderBy: { code: "asc" }, take: 6,
+      });
+      const exactUser = users.filter((u) => u.name.toLowerCase() === ownerName.toLowerCase());
+      const user = exactUser.length === 1 ? exactUser[0] : users.length === 1 ? users[0] : null;
+      if (!user) {
+        return {
+          intent: "assign", plan,
+          result: users.length
+            ? `"${ownerName}" matches ${users.length} users (${users.map((u) => `${u.code} ${u.name}`).join("; ")}). Which one? Nothing changed.`
+            : `No user named "${ownerName}" exists. Create the user first or check the name. Nothing changed.`,
+          verification: { assigned: false, candidates: users.map((u) => u.code) },
+          status: "needs_clarification",
+        };
+      }
+      const data: Record<string, unknown> = { ownerId: user.id };
+      if (entity === "leads") data.ownerName = user.name;
+      await delegate(RESOURCES[entity]).update({ where: { id: row.id }, data });
+      const verifiedRow = await delegate(RESOURCES[entity]).findUnique({ where: { id: row.id } });
+      await logActivity(ctx.agent.name, `Assigned ${row.code ?? displayName(entity, row)} to ${user.name}`, ctx.agent.id, displayName(entity, row));
+      await audit(ctx.agent.name, `Assigned ${entity} ${row.code ?? row.id} to ${user.name}`, entity, row.id);
+      return {
+        intent: "assign", plan,
+        result: `Assigned ${row.code ?? displayName(entity, row)} ${displayName(entity, row)} to ${user.name} (${user.code}). Verified by read-back.`,
+        verification: { verified: verifiedRow?.ownerId === user.id, code: row.code ?? null, owner: user.name, ownerCode: user.code },
         status: "completed",
       };
     }
 
     case "convert_lead": {
-      const lead = await findRecord("leads", intent.targetCode, intent.targetName);
+      const { row: lead, ambiguous: leadAmbiguous } = await findRecordUnique("leads", intent.targetCode, intent.targetName);
+      if (leadAmbiguous.length) return ambiguousResult("convert_lead", plan, "leads", intent.targetName ?? "", leadAmbiguous);
       if (!lead) return { intent: "convert_lead", plan, result: `Lead ${intent.targetCode ?? intent.targetName ?? ""} not found. Nothing changed.`, verification: { found: false }, status: "completed" };
       if (lead.status === "Converted") {
         return { intent: "convert_lead", plan, result: `${lead.code} ${lead.name} is already Converted — no duplicate account/contact created.`, verification: { alreadyConverted: true, leadStatus: lead.status }, status: "completed" };
@@ -734,13 +976,21 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       return {
         intent: "convert_lead", plan,
         result: `Converted ${updated.code} ${lead.name} into account ${account.code} ${account.name} and contact ${contact.code}.`,
-        verification: { verified: updated.status === "Converted", leadStatus: updated.status, account: account.code, contact: contact.code },
+        verification: {
+          verified: updated.status === "Converted" &&
+            Boolean(await prisma.account.findUnique({ where: { id: account.id } })) &&
+            Boolean(await prisma.contact.findUnique({ where: { id: contact.id } })),
+          leadStatus: updated.status, account: account.code, contact: contact.code,
+        },
         status: "completed",
       };
     }
 
     case "search": {
-      const entity = normalizeEntity(intent.entity) ?? "leads";
+      const entity = normalizeEntity(intent.entity);
+      if (!entity || !RESOURCES[entity]) {
+        return { intent: "search", plan, result: `Search which object? Supported: leads, accounts, contacts, opportunities, cases, campaigns, tasks, agents, users, segments, journeys, knowledge, flows.`, verification: { count: 0 }, status: "needs_clarification" };
+      }
       const def = RESOURCES[entity];
       const filters = intent.filters ?? {};
       const where: Record<string, unknown> = {};
@@ -779,12 +1029,13 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       if (!target) return { intent: "train_agent", plan, result: `Agent "${intent.targetName}" not found. Try a name like "Nuraxo Sales Agent" or a code like AG-1.`, verification: { trained: false }, status: "needs_clarification" };
       if (!intent.text) return { intent: "train_agent", plan, result: `What rule should ${target.name} learn? e.g. "train ${target.name}: always create a follow-up task for Hot leads".`, verification: { trained: false }, status: "needs_clarification" };
       const rule = await prisma.agentRule.create({ data: { agentId: target.id, kind: "training", text: intent.text } });
+      const stored = await prisma.agentRule.findUnique({ where: { id: rule.id } });
       const count = await prisma.agentRule.count({ where: { agentId: target.id, kind: "training" } });
       await audit(ctx.agent.name, `Trained ${target.name}: ${rule.text}`, "agents", target.id);
       return {
         intent: "train_agent", plan,
         result: `${target.name} trained: "${rule.text}". It now has ${count} training rule(s), loaded into every future task.`,
-        verification: { verified: true, trainingRules: count, ruleId: rule.id },
+        verification: { verified: stored?.text === rule.text, trainingRules: count, ruleId: rule.id },
         status: "completed",
       };
     }
@@ -792,11 +1043,12 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
     case "remember": {
       if (!intent.text) return { intent: "remember", plan, result: "What should I remember? e.g. \"remember: Acme prefers email over calls\".", verification: { learned: false }, status: "needs_clarification" };
       const rule = await prisma.agentRule.create({ data: { agentId: ctx.agent.id, kind: "learned", text: intent.text } });
+      const stored = await prisma.agentRule.findUnique({ where: { id: rule.id } });
       const count = await prisma.agentRule.count({ where: { agentId: ctx.agent.id, kind: "learned" } });
       return {
         intent: "remember", plan,
         result: `${ctx.agent.name} learned: "${rule.text}". It now has ${count} learned rule(s) applied to future tasks.`,
-        verification: { verified: true, learnedRules: count, ruleId: rule.id },
+        verification: { verified: stored?.text === rule.text, learnedRules: count, ruleId: rule.id },
         status: "completed",
       };
     }
@@ -823,7 +1075,21 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       }
       const target = await resolveAgent(intent.targetName);
       if (!target) return { intent: "delegate", plan, result: `Agent "${intent.targetName}" not found.`, verification: { delegated: false }, status: "needs_clarification" };
-      const child = await queueAgentRun(target.id, intent.text, { parentRunId: ctx.runId, geminiKey: ctx.geminiKey });
+      const chain = ctx.delegationChain ?? [ctx.agent.id];
+      if (target.id !== ctx.agent.id && chain.includes(target.id)) {
+        // A -> B -> A would deadlock both per-agent queues (each parent
+        // awaits its child). Refuse the cycle instead of stranding runs.
+        return {
+          intent: "delegate", plan,
+          result: `Delegation cycle refused: ${target.name} is already in this delegation chain, so delegating back to it would deadlock both agents' queues. Nothing was queued.`,
+          verification: { delegated: false, cycle: true },
+          status: "needs_clarification",
+        };
+      }
+      const child = await queueAgentRun(target.id, intent.text, {
+        parentRunId: ctx.runId, geminiKey: ctx.geminiKey, userPlan: ctx.userPlan,
+        delegationChain: [...chain, target.id],
+      });
       if (target.id === ctx.agent.id) {
         // Same-agent delegation queues behind this run — awaiting it here
         // would deadlock the per-agent queue.
@@ -845,29 +1111,37 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
 
     case "build_flow": {
       const name = (intent.text ?? "AI-built automation").trim();
+      const goalLower = name.toLowerCase();
+      const objectName = /case|ticket|support/.test(goalLower) ? "Case"
+        : /opportunit|deal|pipeline/.test(goalLower) ? "Opportunity"
+        : /campaign|marketing|segment|journey/.test(goalLower) ? "Campaign"
+        : /account|company/.test(goalLower) ? "Account"
+        : /contact/.test(goalLower) ? "Contact"
+        : "Lead";
       const flow = await withFreshCode(RESOURCES.flows, (code) => prisma.flow.create({
         data: {
           code: code!,
           name: name.charAt(0).toUpperCase() + name.slice(1),
           type: "Record-Triggered",
           status: "Draft",
-          objectName: "Lead",
+          objectName,
           trigger: "created",
           elements: {
             create: [
-              { position: 0, type: "Start", label: "Start — Lead Created", config: { object: "Lead", when: "created" } },
+              { position: 0, type: "Start", label: `Start — ${objectName} Created`, config: { object: objectName, when: "created" } },
               { position: 1, type: "Send Email", label: "Send Welcome Email", config: { template: "TP-1" } },
-              { position: 2, type: "Create Task", label: "Create Follow-up Task", config: { subject: "Follow up new lead" } },
+              { position: 2, type: "Create Task", label: "Create Follow-up Task", config: { subject: `Follow up new ${objectName.toLowerCase()}` } },
               { position: 3, type: "End", label: "End", config: {} },
             ],
           },
         },
         include: { elements: true },
       }));
+      const flowVerified = await prisma.flow.findUnique({ where: { id: flow.id }, include: { elements: true } });
       return {
         intent: "build_automation", plan,
         result: `Built draft automation ${flow.code} "${flow.name}" with ${flow.elements.length} elements. Activate it in Flow Builder when ready — agents leave automations in Draft.`,
-        verification: { verified: true, code: flow.code, elements: flow.elements.length, status: flow.status },
+        verification: { verified: Boolean(flowVerified) && flowVerified!.elements.length === flow.elements.length, code: flow.code, elements: flow.elements.length, status: flow.status, objectName },
         status: "completed",
       };
     }
@@ -875,11 +1149,36 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
     case "create_agent": {
       const name = String(intent.fields?.name ?? "").trim();
       if (!name) return { intent: "create_agent", plan, result: "What should the new agent be called? e.g. \"create agent Renewals Agent for Sales Cloud\".", verification: { created: false }, status: "needs_clarification" };
+      const existingAgent = await prisma.agent.findFirst({
+        where: { name: { equals: name, mode: "insensitive" } },
+      });
+      if (existingAgent) {
+        return { intent: "create_agent", plan, result: `Agent ${existingAgent.code} "${existingAgent.name}" already exists — no duplicate created.`, verification: { created: false, exists: true, code: existingAgent.code }, status: "completed" };
+      }
+      // Same plan gate as POST /api/agents: the acting user's plan caps
+      // total agents. No plan in context (internal calls) = no gate.
+      if (ctx.userPlan) {
+        const limits = planLimits(ctx.userPlan);
+        const existingAgents = await prisma.agent.count();
+        if (existingAgents >= limits.maxAgents) {
+          return {
+            intent: "create_agent", plan,
+            result: `Your ${ctx.userPlan} plan allows up to ${limits.maxAgents} agents and ${existingAgents} already exist. Upgrade to add more — no agent created.`,
+            verification: { created: false, planLimit: limits.maxAgents, existingAgents },
+            status: "failed",
+          };
+        }
+      }
+      const cloudRaw = String(intent.fields?.cloud ?? "Sales Cloud").trim();
+      const cloud = /service/i.test(cloudRaw) ? "Service Cloud"
+        : /marketing/i.test(cloudRaw) ? "Marketing Cloud"
+        : /platform|admin/i.test(cloudRaw) ? "Platform"
+        : "Sales Cloud";
       const created = await withFreshCode(RESOURCES.agents, (code) => prisma.agent.create({
         data: {
           code: code!,
           name,
-          cloud: String(intent.fields?.cloud ?? "Sales Cloud"),
+          cloud,
           role: "Custom agent",
           instructions: `Created from prompt: "${ctx.task}"`,
           tools: { create: [{ name: "Create records" }, { name: "Update records" }, { name: "Search records" }, { name: "Reports" }] },
@@ -903,9 +1202,14 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
       }
       const existing = await prisma.user.findUnique({ where: { email } });
       if (existing) return { intent: "create_user", plan, result: `User ${existing.code} ${existing.name} already exists with that email.`, verification: { exists: true, code: existing.code }, status: "completed" };
+      const baseUsername = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g, "") || "user";
+      let username = baseUsername;
+      for (let n = 2; await prisma.user.findUnique({ where: { username } }); n++) {
+        username = `${baseUsername}${n}`;
+      }
       const created = await withFreshCode(RESOURCES.users, (code) =>
         prisma.user.create({
-          data: { code: code!, name, email, username: email.split("@")[0].toLowerCase() },
+          data: { code: code!, name, email, username },
         }),
       );
       const verified = await prisma.user.findUnique({ where: { id: created.id } });
@@ -921,7 +1225,8 @@ async function executeIntent(intent: IntentPlan, ctx: ExecCtx): Promise<IntentRe
     case "delete": {
       const entity = normalizeEntity(intent.entity);
       if (!entity) return { intent: "delete", plan, result: "Which object? e.g. \"delete lead LD-1011\".", verification: { deleted: false }, status: "needs_clarification" };
-      const row = await findRecord(entity, intent.targetCode, intent.targetName);
+      const { row, ambiguous } = await findRecordUnique(entity, intent.targetCode, intent.targetName);
+      if (ambiguous.length) return ambiguousResult("delete", plan, entity, intent.targetName ?? "", ambiguous);
       if (!row) return { intent: "delete", plan, result: `No ${entity.replace(/s$/, "")} found for ${intent.targetCode ?? intent.targetName ?? "that target"}. Nothing deleted.`, verification: { found: false }, status: "completed" };
       const label = `${row.code ?? ""} ${displayName(entity, row)}`.trim();
       if (autonomy !== "full") {
@@ -1054,6 +1359,8 @@ export type StepReporter = (label: string, state: RunStep["state"], detail: stri
 
 export type TaskOutcome = IntentResult & {
   brain: string;
+  /** Set when a Gemini key was supplied but the LLM was unavailable. */
+  brainNote?: string;
   knowledgeUsed: string[];
   rulesApplied: number;
 };
@@ -1077,22 +1384,33 @@ export async function executeTask(
 
   let intent: IntentPlan | null = null;
   let usedLlm = false;
-  if (!opts.forceDeterministic && opts.geminiKey) {
-    intent = await parseTaskWithGemini({
-      task,
-      agentName: agent.name,
-      agentCloud: agent.cloud,
-      knowledge,
-      rules: ruleTexts,
-      apiKey: opts.geminiKey,
-    });
+  let brainNote: string | undefined;
+  if (!opts.forceDeterministic) {
+    // Env key first, then the browser key: an invalid key in one place
+    // must not mask a valid key in the other. Any failure (invalid key,
+    // timeout, unparseable plan) falls back to the deterministic parser.
+    const keys = resolveGeminiKeys(opts.geminiKey);
+    for (const apiKey of keys) {
+      intent = await parseTaskWithGemini({
+        task,
+        agentName: agent.name,
+        agentCloud: agent.cloud,
+        knowledge,
+        rules: ruleTexts,
+        apiKey,
+      });
+      if (intent) break;
+    }
     usedLlm = Boolean(intent);
+    if (!usedLlm && keys.length) {
+      brainNote = "Gemini unavailable (invalid key, timeout or bad plan) — deterministic fallback used.";
+    }
   }
   if (!intent) intent = parseDeterministic(task);
   const brain = brainLabel(usedLlm);
   await step(
     "Understand task", "done",
-    `Brain: ${brain}${!usedLlm && opts.geminiKey && !opts.forceDeterministic ? " (Gemini unavailable, deterministic fallback)" : ""}. ` +
+    `Brain: ${brain}${brainNote ? ` (${brainNote})` : ""}. ` +
     `Intent: ${intent.action}${intent.entity ? ` on ${intent.entity}` : ""}. ` +
     `Knowledge retrieved: ${knowledge.map((k) => k.entry.title).join("; ") || "none"}. ` +
     `Agent rules in context: ${rules.length}.`,
@@ -1106,7 +1424,10 @@ export async function executeTask(
 
   // Execute (deterministic layer; the LLM never writes to the DB)
   await step("Execute on database", "running", `Running ${intent.action} against PostgreSQL.`);
-  const result = await executeIntent(intent, { agent, task, runId: opts.runId, geminiKey: opts.geminiKey });
+  const result = await executeIntent(intent, {
+    agent, task, runId: opts.runId, geminiKey: opts.geminiKey,
+    userPlan: opts.userPlan, delegationChain: opts.delegationChain ?? [agent.id],
+  });
   await step("Execute on database", result.status === "failed" ? "failed" : "done", result.result);
 
   // Verify: executor already read back; surface the evidence.
@@ -1123,7 +1444,7 @@ export async function executeTask(
   );
 
   await step("Report", "done", `Status: ${result.status}. Brain: ${brain}.`);
-  return { ...result, brain, knowledgeUsed: knowledge.map((k) => k.entry.id), rulesApplied: rules.length };
+  return { ...result, brain, brainNote, knowledgeUsed: knowledge.map((k) => k.entry.id), rulesApplied: rules.length };
 }
 
 // ---------- async runs with per-agent queue ----------
@@ -1133,12 +1454,67 @@ export async function executeTask(
 // loses in-flight chains — stranded runs stay visible as queued/running in
 // GET /api/agents/runs instead of silently vanishing.
 const queues = new Map<string, Promise<unknown>>();
+/** Run ids this process has queued/running — anything else in queued or
+ *  running state in the DB was stranded by a restart/cold start. */
+const activeRunIds = new Set<string>();
 
 function enqueue<T>(agentId: string, job: () => Promise<T>): Promise<T> {
   const prev = queues.get(agentId) ?? Promise.resolve();
   const next = prev.catch(() => undefined).then(job);
   queues.set(agentId, next.catch(() => undefined));
   return next;
+}
+
+/**
+ * Recover runs stranded by a serverless cold start / restart:
+ *  - queued runs this process never picked up are re-queued (they never
+ *    started, so re-running cannot duplicate a write);
+ *  - running runs with no live process and a stale start are marked
+ *    failed/interrupted rather than stranded forever (re-running could
+ *    duplicate a write that already landed).
+ * Called from the runs polling route and before queueing new work.
+ * Recovered runs use the deterministic brain (the original request's
+ * browser key is gone; a server env key still applies).
+ */
+export async function recoverStrandedRuns(): Promise<{ requeued: number; interrupted: number }> {
+  const now = Date.now();
+  const stranded = await prisma.agentRun.findMany({
+    where: { status: { in: ["queued", "running"] } },
+    orderBy: { startedAt: "asc" },
+    take: 50,
+  }).catch(() => []);
+  let requeued = 0;
+  let interrupted = 0;
+  for (const run of stranded) {
+    if (activeRunIds.has(run.id)) continue;
+    const ageMs = now - new Date(run.startedAt).getTime();
+    if (run.status === "queued" && ageMs > 5000) {
+      activeRunIds.add(run.id);
+      const completion = enqueue(run.agentId, () => processRun(run.id, {}));
+      void completion.catch(() => undefined).finally(() => activeRunIds.delete(run.id));
+      requeued++;
+    } else if (run.status === "running" && ageMs > 120000) {
+      const steps = Array.isArray(run.steps) ? (run.steps as RunStep[]) : [];
+      steps.push({
+        at: new Date().toISOString(), label: "Failed", state: "failed",
+        detail: "Interrupted by a server restart while running; marked failed instead of stranded. Reassign the task to retry.",
+      });
+      const claimed = await prisma.agentRun.updateMany({
+        where: { id: run.id, status: "running" },
+        data: {
+          status: "failed",
+          output: "Interrupted by a server restart while running (stale run recovered). Reassign the task to retry.",
+          steps: steps as object,
+          finishedAt: new Date(),
+        },
+      }).catch(() => ({ count: 0 }));
+      if (claimed.count) {
+        interrupted++;
+        await refreshAgentStatus(run.agentId);
+      }
+    }
+  }
+  return { requeued, interrupted };
 }
 
 class StepLog {
@@ -1169,6 +1545,7 @@ async function refreshAgentStatus(agentId: string) {
 async function processRun(runId: string, opts: RunOptions) {
   const run = await prisma.agentRun.findUnique({ where: { id: runId }, include: { agent: true } });
   if (!run) throw new Error(`Run not found: ${runId}`);
+  if (!["queued", "running"].includes(run.status)) return run;
   const agent: AgentRow = run.agent;
   const log = new StepLog(runId);
   log.steps = Array.isArray(run.steps) ? (run.steps as RunStep[]) : [];
@@ -1192,6 +1569,7 @@ async function processRun(runId: string, opts: RunOptions) {
           intent: outcome.intent,
           plan: outcome.plan,
           brain: outcome.brain,
+          ...(outcome.brainNote ? { brainNote: outcome.brainNote } : {}),
           knowledgeUsed: outcome.knowledgeUsed,
           rulesApplied: outcome.rulesApplied,
           outcomeStatus: outcome.status,
@@ -1210,7 +1588,7 @@ async function processRun(runId: string, opts: RunOptions) {
     return finished;
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    await log.push("Execute on database", "failed", message);
+    await log.push("Failed", "failed", message);
     const failed = await prisma.agentRun.update({
       where: { id: runId },
       data: { status: "failed", output: message, steps: log.steps as object, finishedAt: new Date() },
@@ -1226,6 +1604,7 @@ async function processRun(runId: string, opts: RunOptions) {
  * blocking the caller; poll GET /api/agents/runs for the live step log.
  */
 export async function queueAgentRun(agentRef: string, task: string, opts: RunOptions = {}) {
+  void recoverStrandedRuns().catch(() => undefined);
   const agent = await resolveAgent(agentRef);
   if (!agent) throw new Error(`Agent not found: ${agentRef}`);
   if (!agent.enabled) throw new Error(`${agent.name} is disabled`);
@@ -1244,8 +1623,10 @@ export async function queueAgentRun(agentRef: string, task: string, opts: RunOpt
     },
     include: { agent: { select: { id: true, name: true, code: true } } },
   });
+  activeRunIds.add(run.id);
   const completion = enqueue(agent.id, () => processRun(run.id, opts));
-  void completion.catch(() => undefined); // fire-and-forget; errors land on the run row
+  // Fire-and-forget; errors land on the run row.
+  void completion.catch(() => undefined).finally(() => activeRunIds.delete(run.id));
   return { run, completion, agent };
 }
 
@@ -1262,8 +1643,14 @@ export async function runAgentsParallel(
   items: { agent: string; task: string }[],
   opts: RunOptions = {},
 ) {
-  const queued = await Promise.all(items.map((i) => queueAgentRun(i.agent, i.task, opts)));
-  return queued.map((q) => q.run);
+  // Queue sequentially (execution is still parallel across agents) so
+  // same-agent items enter their queue in submission order — Promise.all
+  // would order them by DB-create completion instead.
+  const runs = [];
+  for (const item of items) {
+    runs.push((await queueAgentRun(item.agent, item.task, opts)).run);
+  }
+  return runs;
 }
 
 // ---------- AI Command Center ----------
@@ -1294,8 +1681,26 @@ export async function executeCommand(
 ): Promise<CommandResult> {
   const p = prompt.trim();
   const chosen = agentCode && agentCode !== "auto" ? agentCode : pickAgentFor(p);
-  const agent = (await resolveAgent(chosen)) ?? (await prisma.agent.findFirst({ orderBy: { code: "asc" } }));
-  if (!agent) throw new Error("No agents exist yet — create an agent first.");
+  let agent = await resolveAgent(chosen);
+  // Delegation: the executing agent must not be the delegate target, or
+  // the child would queue behind its own parent instead of running.
+  const parsed = parseDeterministic(p);
+  if (parsed.action === "delegate" && parsed.targetName && agent) {
+    const target = await resolveAgent(parsed.targetName);
+    if (target && target.id === agent.id) {
+      agent = (await prisma.agent.findFirst({
+        where: { enabled: true, id: { not: target.id } },
+        orderBy: { code: "asc" },
+      })) ?? agent;
+    }
+  }
+  if (!agent || !agent.enabled) {
+    if (agentCode && agentCode !== "auto") {
+      throw new Error(agent ? `${agent.name} is disabled` : `Agent not found: ${agentCode}`);
+    }
+    agent = await prisma.agent.findFirst({ where: { enabled: true }, orderBy: { code: "asc" } });
+  }
+  if (!agent) throw new Error("No enabled agents exist yet — create or enable an agent first.");
 
   const { run, completion } = await queueAgentRun(agent.id, p, opts);
   const finished = await completion;
@@ -1332,6 +1737,14 @@ export async function decideApproval(id: string, approve: boolean, decidedBy = "
   const approval = await prisma.approvalRequest.findUnique({ where: { id } });
   if (!approval) throw new Error("Approval request not found");
   if (approval.status !== "Pending") throw new Error(`Approval already ${approval.status}`);
+  // Atomic claim: two concurrent decisions must not both execute. The
+  // loser sees count 0. If execution throws, the claim is rolled back to
+  // Pending so the decision can be retried.
+  const claim = await prisma.approvalRequest.updateMany({
+    where: { id, status: "Pending" },
+    data: { status: approve ? "Approved" : "Rejected", decidedBy, decidedAt: new Date() },
+  });
+  if (!claim.count) throw new Error("Approval already decided");
   let execution = "Rejected — no action executed.";
   let verification: Record<string, unknown> = {};
   const payload = (approval.actionPayload ?? {}) as {
@@ -1339,6 +1752,7 @@ export async function decideApproval(id: string, approve: boolean, decidedBy = "
     data?: Record<string, unknown>;
     channel?: string; recipient?: string; message?: string; runId?: string | null;
   };
+  try {
   if (approve) {
     if (payload.action === "send" && payload.channel && payload.recipient) {
       const event = await logSimulatedSend(payload.channel, payload.recipient, payload.message ?? "", decidedBy);
@@ -1361,10 +1775,15 @@ export async function decideApproval(id: string, approve: boolean, decidedBy = "
       execution = `Approved: ${approval.recordName}.`;
     }
   }
-  const updated = await prisma.approvalRequest.update({
-    where: { id },
-    data: { status: approve ? "Approved" : "Rejected", decidedBy, decidedAt: new Date() },
-  });
+  } catch (e) {
+    await prisma.approvalRequest.updateMany({
+      where: { id, status: approve ? "Approved" : "Rejected" },
+      data: { status: "Pending", decidedBy: null, decidedAt: null },
+    }).catch(() => undefined);
+    throw e;
+  }
+  const updated = await prisma.approvalRequest.findUnique({ where: { id } });
+  if (!updated) throw new Error("Approval request not found");
   // Close out the waiting run, if this approval came from one.
   if (payload.runId) {
     const waiting = await prisma.agentRun.findUnique({ where: { id: payload.runId } }).catch(() => null);
@@ -1396,19 +1815,33 @@ export type SelfTestResult = { task: string; pass: boolean; detail: string };
  * read-back, cleans up every [SelfTest] record it created, and stores the
  * measured summary as an AgentRule kind=skill.
  */
-export async function runSelfTest(agentRef?: string) {
-  const started = Date.now();
+export async function runSelfTest(agentRef?: string, opts: { userPlan?: string } = {}) {
   const agent = (agentRef ? await resolveAgent(agentRef) : null) ??
     (await resolveAgent("AG-1")) ??
-    (await prisma.agent.findFirst({ orderBy: { code: "asc" } }));
+    (await prisma.agent.findFirst({ where: { enabled: true }, orderBy: { code: "asc" } }));
   if (!agent) throw new Error("No agents exist yet — create an agent first.");
+  // Serialize with the agent's own queue so the suite never interleaves
+  // with a live run on the same agent.
+  return enqueue(agent.id, () => runSelfTestInner(agent, opts));
+}
+
+async function runSelfTestInner(agent: AgentRow, opts: { userPlan?: string }) {
+  const started = Date.now();
+  // Deterministic conditions: sensitive autonomy (approvals required,
+  // writes allowed) for the suite, restored afterwards.
+  const originalAutonomy = await getAutonomy();
+  await prisma.orgSetting.upsert({
+    where: { key: "aiAutonomy" },
+    update: { value: "sensitive" },
+    create: { key: "aiAutonomy", value: "sensitive" },
+  });
   const suffix = Date.now().toString(36);
   const tag = `[SelfTest] ${suffix}`;
   const results: SelfTestResult[] = [];
   const codes: Record<string, string> = {};
   const approvalIds: string[] = [];
 
-  const cmd = (prompt: string) => executeTask(agent, prompt, { forceDeterministic: true });
+  const cmd = (prompt: string) => executeTask(agent, prompt, { forceDeterministic: true, userPlan: opts.userPlan });
   const check = async (task: string, fn: () => Promise<{ pass: boolean; detail: string }>) => {
     try {
       const r = await fn();
@@ -1434,6 +1867,15 @@ export async function runSelfTest(agentRef?: string) {
     await check("Sales: search leads", async () => {
       const r = await cmd(`search leads ${suffix}`);
       return { pass: Number(r.verification.count) >= 1, detail: r.result };
+    });
+    await check("Sales: search leads by status filter", async () => {
+      const r = await cmd("search leads status Working");
+      return { pass: Number(r.verification.count) >= 1, detail: r.result };
+    });
+    await check("Sales: invalid status value -> clarification", async () => {
+      const r = await cmd(`update lead ${codes.lead} status to Banana`);
+      const row = await prisma.lead.findUnique({ where: { code: codes.lead } });
+      return { pass: r.status === "needs_clarification" && row?.status === "Working", detail: r.result };
     });
     await check("Sales: create account", async () => {
       const r = await cmd(`create account ${tag} Holdings industry Retail`);
@@ -1462,10 +1904,19 @@ export async function runSelfTest(agentRef?: string) {
       const r = await cmd("pipeline forecast report");
       return { pass: typeof r.verification.pipeline === "number" && Number(r.verification.pipeline) >= 25000, detail: r.result };
     });
+    await check("Sales: update opportunity amount", async () => {
+      const r = await cmd(`update opportunity ${codes.opportunity} amount to 26000`);
+      const row = await prisma.opportunity.findUnique({ where: { code: codes.opportunity } });
+      return { pass: row?.amount === 26000, detail: r.result };
+    });
     await check("Sales: convert lead", async () => {
       const r = await cmd(`convert lead ${codes.lead}`);
       const row = await prisma.lead.findUnique({ where: { code: codes.lead } });
       return { pass: row?.status === "Converted" && Boolean(row.convertedAccountId && row.convertedContactId), detail: r.result };
+    });
+    await check("Sales: convert again is idempotent", async () => {
+      const r = await cmd(`convert lead ${codes.lead}`);
+      return { pass: r.verification.alreadyConverted === true, detail: r.result };
     });
     await check("Sales: hot leads report", async () => {
       const r = await cmd("show hot leads");
@@ -1529,6 +1980,15 @@ export async function runSelfTest(agentRef?: string) {
       const row = await prisma.task.findUnique({ where: { code: codes.task } });
       return { pass: row?.status === "Completed", detail: r.result };
     });
+    await check("Sales: assign task to user", async () => {
+      // Pick a user whose name is unique (seed data may hold duplicates,
+      // which assign correctly treats as ambiguous).
+      const users = await prisma.user.findMany({ orderBy: { code: "asc" } });
+      const unique = users.find((u) => users.filter((x) => x.name === u.name).length === 1) ?? users[0];
+      const r = await cmd(`assign task ${codes.task} to ${unique.name}`);
+      const row = await prisma.task.findUnique({ where: { code: codes.task }, include: { owner: true } });
+      return { pass: row?.owner?.name === unique.name && r.verification.verified === true, detail: r.result };
+    });
     await check("Platform: build automation flow", async () => {
       const r = await cmd(`create automation to ${tag} welcome new leads`);
       codes.flow = codeOf(r);
@@ -1540,6 +2000,24 @@ export async function runSelfTest(agentRef?: string) {
       const r = await cmd(`delegate ${tag} service report to ${target}`);
       return { pass: r.verification.childStatus === "completed", detail: r.result };
     });
+    await check("Agents: delegate-to phrasing", async () => {
+      const target = agent.code === "AG-3" ? "AG-1" : "AG-3";
+      const r = await cmd(`delegate to ${target}: ${tag} service report`);
+      return { pass: r.verification.childStatus === "completed", detail: r.result };
+    });
+    await check("Agents: create agent (plan-aware) + duplicate refused", async () => {
+      const before = await prisma.agent.count();
+      const r = await cmd(`create agent ${tag} Helper Agent for Service Cloud`);
+      if (r.verification.planLimit) {
+        const after = await prisma.agent.count();
+        return { pass: r.status === "failed" && after === before, detail: `Plan limit correctly refused: ${r.result}` };
+      }
+      codes.agent = codeOf(r);
+      const row = codes.agent ? await prisma.agent.findUnique({ where: { code: codes.agent } }) : null;
+      const dup = await cmd(`create agent ${tag} Helper Agent for Service Cloud`);
+      const dupes = await prisma.agent.count({ where: { name: { contains: suffix } } });
+      return { pass: Boolean(row) && row?.cloud === "Service Cloud" && dupes === 1 && /already exists/.test(dup.result), detail: dup.result };
+    });
     await check("Agents: delete requires approval", async () => {
       const before = await getAutonomy();
       if (before === "full") return { pass: true, detail: "Skipped: autonomy is full, delete would execute immediately." };
@@ -1548,6 +2026,26 @@ export async function runSelfTest(agentRef?: string) {
       if (approvalId) approvalIds.push(approvalId);
       const stillThere = await prisma.segment.findUnique({ where: { code: codes.segment } });
       return { pass: r.status === "awaiting_approval" && Boolean(stillThere) && Boolean(approvalId), detail: r.result };
+    });
+    await check("Agents: approval approve executes delete", async () => {
+      const seg = await cmd(`create segment ${tag} ApproveSeg: rating Hot`);
+      const segCode = codeOf(seg);
+      const del = await cmd(`delete segment ${segCode}`);
+      const approvalId = String(del.verification.approvalId ?? "");
+      if (approvalId) approvalIds.push(approvalId);
+      const decision = await decideApproval(approvalId, true, "SelfTest");
+      const gone = await prisma.segment.findUnique({ where: { code: segCode } });
+      return { pass: decision.verification.verified === true && !gone, detail: decision.execution };
+    });
+    await check("Agents: approval reject keeps record", async () => {
+      const seg = await cmd(`create segment ${tag} RejectSeg: rating Hot`);
+      const segCode = codeOf(seg);
+      const del = await cmd(`delete segment ${segCode}`);
+      const approvalId = String(del.verification.approvalId ?? "");
+      if (approvalId) approvalIds.push(approvalId);
+      const decision = await decideApproval(approvalId, false, "SelfTest");
+      const kept = await prisma.segment.findUnique({ where: { code: segCode } });
+      return { pass: /Rejected/.test(decision.execution) && Boolean(kept), detail: decision.execution };
     });
     await check("Agents: send email approval + simulated log", async () => {
       const before = await getAutonomy();
@@ -1579,6 +2077,49 @@ export async function runSelfTest(agentRef?: string) {
       const row = await prisma.lead.findFirst({ where: { name: { contains: "NoCompany" } } });
       return { pass: r.status === "needs_clarification" && !row, detail: r.result };
     });
+    await check("Agents: trained rules applied to next task", async () => {
+      const r = await cmd("forecast the pipeline");
+      return { pass: r.rulesApplied >= 1, detail: `rulesApplied=${r.rulesApplied}` };
+    });
+    await check("Agents: unknown prompt -> clarification", async () => {
+      const r = await cmd("flibberty gibbet the widget");
+      return { pass: r.status === "needs_clarification" && r.verification.changed === false, detail: r.result.slice(0, 200) };
+    });
+    await check("Agents: ambiguous delete by name -> clarification", async () => {
+      await cmd(`create lead ${tag} Twin at ${tag} One`);
+      await cmd(`create lead ${tag} Twin at ${tag} Two`);
+      const r = await cmd(`delete lead ${tag} Twin`);
+      const kept = await prisma.lead.count({ where: { name: { contains: "Twin" }, company: { contains: suffix } } });
+      return { pass: r.status === "needs_clarification" && kept === 2, detail: r.result.slice(0, 200) };
+    });
+    await check("Agents: suggest autonomy proposes only", async () => {
+      await cmd("set autonomy to suggest");
+      const r = await cmd(`create lead ${tag} Suggested at ${tag} Co`);
+      await cmd("set autonomy to sensitive");
+      const row = await prisma.lead.findFirst({ where: { name: { contains: "Suggested" }, company: { contains: suffix } } });
+      return { pass: r.verification.suggested === true && !row, detail: r.result.slice(0, 200) };
+    });
+    await check("Agents: async queue order + parallel agents", async () => {
+      const others = await prisma.agent.findMany({
+        where: { enabled: true, id: { not: agent.id } }, orderBy: { code: "asc" }, take: 2,
+      });
+      if (others.length < 2) return { pass: true, detail: "Skipped: fewer than 3 enabled agents." };
+      const q1 = await queueAgentRun(others[0].id, `create task to ${tag} order A`, { forceDeterministic: true });
+      const q2 = await queueAgentRun(others[0].id, `create task to ${tag} order B`, { forceDeterministic: true });
+      const q3 = await queueAgentRun(others[1].id, `${tag} forecast the pipeline`, { forceDeterministic: true });
+      const [r1, r2, r3] = await Promise.all([q1.completion, q2.completion, q3.completion]);
+      const c1 = String((r1.verification as Record<string, unknown>)?.code ?? "");
+      const c2 = String((r2.verification as Record<string, unknown>)?.code ?? "");
+      return {
+        pass: r1.status === "completed" && r2.status === "completed" && r3.status === "completed" && c1 !== "" && c1 < c2,
+        detail: `same-agent codes ${c1} < ${c2}; parallel run ${r3.status}`,
+      };
+    });
+    await check("Sales: close opportunity won sets probability", async () => {
+      const r = await cmd(`move ${codes.opportunity} to Closed Won`);
+      const row = await prisma.opportunity.findUnique({ where: { code: codes.opportunity } });
+      return { pass: row?.stage === "Closed Won" && row?.probability === 100, detail: r.result };
+    });
     await check("Admin: create user", async () => {
       const r = await cmd(`create user ${tag} User email selftest-user-${suffix}@example.com`);
       codes.user = codeOf(r);
@@ -1590,6 +2131,11 @@ export async function runSelfTest(agentRef?: string) {
       return { pass: typeof r.verification.leads === "number", detail: r.result };
     });
   } finally {
+    await prisma.orgSetting.upsert({
+      where: { key: "aiAutonomy" },
+      update: { value: originalAutonomy },
+      create: { key: "aiAutonomy", value: originalAutonomy },
+    }).catch(() => undefined);
     // Cleanup: every [SelfTest] record created above, children first.
     const bySuffix = { contains: suffix };
     await prisma.opportunity.deleteMany({ where: { name: bySuffix } }).catch(() => undefined);
@@ -1612,6 +2158,7 @@ export async function runSelfTest(agentRef?: string) {
       where: { agentId: agent.id, kind: { in: ["training", "learned"] }, text: bySuffix },
     }).catch(() => undefined);
     await prisma.agentRun.deleteMany({ where: { task: bySuffix } }).catch(() => undefined);
+    await prisma.agent.deleteMany({ where: { name: bySuffix } }).catch(() => undefined);
     await prisma.activity.deleteMany({ where: { text: bySuffix } }).catch(() => undefined);
   }
 
