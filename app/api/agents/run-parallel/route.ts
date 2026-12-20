@@ -1,5 +1,4 @@
-import { queueAgentRun } from "@/lib/agents";
-import { resolveGeminiKey } from "@/lib/llm";
+import { runAgentsParallel } from "@/lib/agents";
 import { jsonError } from "@/lib/resources";
 import { requireUser } from "@/lib/auth";
 
@@ -24,16 +23,16 @@ export async function POST(req: Request) {
   if (body.items.some((i) => !i.agent || !i.task?.trim())) {
     return jsonError("every item needs agent and task");
   }
-  const geminiKey = resolveGeminiKey(req.headers.get("x-gemini-key"));
+  const geminiKey = req.headers.get("x-gemini-key");
   try {
-    const queued = await Promise.all(
-      body.items.map((i) => queueAgentRun(i.agent, i.task, { geminiKey })),
-    );
-    const runs = queued.map((q) => ({
-      runId: q.run.id,
-      agent: q.run.agent,
+    // Queued sequentially so same-agent items keep submission order;
+    // execution across agents is parallel.
+    const queued = await runAgentsParallel(body.items, { geminiKey, userPlan: auth.plan });
+    const runs = queued.map((run) => ({
+      runId: run.id,
+      agent: run.agent,
       status: "queued" as const,
-      task: q.run.task,
+      task: run.task,
     }));
     return Response.json(
       { runIds: runs.map((r) => r.runId), runs, data: runs, parallel: true },
