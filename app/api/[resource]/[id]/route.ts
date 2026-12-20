@@ -1,4 +1,5 @@
 import { RESOURCES, audit, cleanInput, delegate, jsonError } from "@/lib/resources";
+import { requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,9 @@ async function resolve(params: Promise<{ resource: string; id: string }>) {
   return { resource, id, def };
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { resource, id, def } = await resolve(params);
   if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
   const row =
@@ -19,6 +22,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ resourc
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { resource, id, def } = await resolve(params);
   if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -37,7 +42,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ resour
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { resource, id, def } = await resolve(params);
   if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
   try {
