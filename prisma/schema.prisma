@@ -1,3 +1,4 @@
+// revamp schema
 generator client {
   provider = "prisma-client-js"
 }
