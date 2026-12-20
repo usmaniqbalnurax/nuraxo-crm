@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const AgentPanel = dynamic(() => import("@/components/AgentPanel"), { ssr: false });
+const FlowBuilder = dynamic(() => import("@/components/FlowBuilder"), { ssr: false });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
@@ -557,6 +558,7 @@ export default function Page() {
     <div>
       <header className="topbar">
         <Logo />
+        <span className="launcher" title="App Launcher" aria-hidden="true">⠿</span>
         <select
           className="appbtn"
           value={app}
@@ -640,6 +642,7 @@ export default function Page() {
       </header>
 
       <nav className="tabbar" aria-label="Cloud tabs">
+        <span className="appname">{app}<span className="appcaret">▾</span></span>
         {tabs.map((t) => {
           const cloud = ENTITY_CLOUD[t];
           const locked = Boolean(cloud && !cloudAllowed(limits, cloud));
@@ -1235,11 +1238,12 @@ function EntityList(props: {
 
   return (
     <div>
-      <div className="pagehead">
+      <div className="card listhead">
         <span className="oi lg" style={{ background: cfg.color }}>{cfg.icon}</span>
         <div>
-          <h1>{cfg.label}</h1>
-          <div className="sub">{props.total} record{props.total === 1 ? "" : "s"}{selected.size ? ` · ${selected.size} selected` : ""}</div>
+          <div className="hl-type">{cfg.label}</div>
+          <button className="listviewname" title="List view">Recently Viewed <span className="appcaret">▾</span></button>
+          <div className="listmeta">{props.total} item{props.total === 1 ? "" : "s"}{selected.size ? ` · ${selected.size} selected` : ""} · Updated just now</div>
         </div>
         <span className="spacer" />
         <button className="btn" onClick={props.onRefresh} title="Reload this list from the database">↻ Refresh</button>
@@ -1247,7 +1251,7 @@ function EntityList(props: {
         {props.entity === "opportunities" && (
           <button className="btn" onClick={() => props.setKanban(!props.kanban)}>{props.kanban ? "List View" : "Kanban"}</button>
         )}
-        {cfg.fields.length > 0 && <button className="btn primary" onClick={props.onNew}>New {cfg.singular}</button>}
+        {cfg.fields.length > 0 && <button className="btn primary" onClick={props.onNew}>New</button>}
       </div>
       <div className="toolbar">
         <input
@@ -1555,19 +1559,60 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
     });
   }
 
+  const PATHS: Record<string, [string, string[]]> = {
+    leads: ["status", ["New", "Working", "Qualified", "Nurturing", "Converted"]],
+    opportunities: ["stage", ["Discovery", "Qualification", "Proposal", "Negotiation", "Closed Won", "Closed Lost"]],
+    cases: ["status", ["New", "Working", "Escalated", "Closed"]],
+    tasks: ["status", ["Not Started", "In Progress", "Completed"]],
+    campaigns: ["status", ["Draft", "Planned", "Active", "Completed"]],
+    journeys: ["status", ["Draft", "Active", "Paused"]],
+  };
+  const pathCfg = PATHS[record.entity];
+  const pathIdx = pathCfg ? pathCfg[1].indexOf(String(record[pathCfg[0]] ?? "")) : -1;
+  const hlKeys = ["code", "status", "stage", "company", "amount", "priority", "rating", "email", "phone", "ownerName", "closeDate", "type"]
+    .filter((k) => record[k] !== null && record[k] !== undefined && record[k] !== "")
+    .slice(0, 5);
+
   return (
     <>
       <div className="drawerback" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-label="Record details">
-        <div className="chead">
-          <span className="oi lg" style={{ background: cfg?.color ?? "#0066ff" }}>{cfg?.icon ?? "•"}</span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 style={{ fontSize: 15 }}>{recordName}</h2>
-            <div className="mut small">{cfg?.singular}{record.code ? ` · ${record.code}` : ""}</div>
+        <div className="highlights">
+          <div style={{ display: "flex", gap: 9, alignItems: "flex-start" }}>
+            <span className="oi lg" style={{ background: cfg?.color ?? "#0176d3" }}>{cfg?.icon ?? "•"}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="hl-type">{cfg?.singular}</div>
+              <div className="hl-name">{recordName}</div>
+            </div>
+            {cfg?.fields.length ? <button className="btn sm" onClick={onEdit}>Edit</button> : null}
+            {record.entity !== "prompt-history" && <button className="btn sm danger" onClick={onDelete}>Delete</button>}
+            <button className="btn sm" onClick={onClose} aria-label="Close">✕</button>
           </div>
-          {cfg?.fields.length ? <button className="btn sm" onClick={onEdit}>Edit</button> : null}
-          {record.entity !== "prompt-history" && <button className="btn sm danger" onClick={onDelete}>Delete</button>}
-          <button className="btn sm" onClick={onClose} aria-label="Close">✕</button>
+          {hlKeys.length > 0 && (
+            <div className="hl-fields">
+              {hlKeys.map((k) => (
+                <div key={k} className="hl-field">
+                  <span>{k.replace(/([A-Z])/g, " $1")}</span>
+                  <b>{isPill(k) ? <span className={pillClass(String(record[k]))}>{String(record[k])}</span> : fmt(k, record[k])}</b>
+                </div>
+              ))}
+              {record.account?.name && <div className="hl-field"><span>Account</span><b>{record.account.name}</b></div>}
+              {record.owner?.name && <div className="hl-field"><span>Owner</span><b>{record.owner.name}</b></div>}
+            </div>
+          )}
+          {pathCfg && pathIdx >= 0 && (
+            <div className="path" role="list" aria-label="Record path">
+              {pathCfg[1].map((step, i) => (
+                <button key={step} type="button"
+                  className={`pathstep${i < pathIdx ? " complete" : i === pathIdx ? " current" : ""}`}
+                  title={i === pathIdx ? `Current: ${step}` : `Move to ${step}`}
+                  disabled={busy !== ""}
+                  onClick={() => { if (i !== pathIdx) void quickPatch({ [pathCfg[0]]: step }, `${cfg?.singular} ${pathCfg[0]} → ${step}`); }}>
+                  {i < pathIdx ? "✓ " : ""}{step}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {quickActions.length > 0 && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "10px 14px 0" }}>
@@ -1579,10 +1624,10 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
         <div className="drawertabs">
           <button className={tab === "details" ? "active" : ""} onClick={() => setTab("details")}>Details</button>
           <button className={tab === "activity" ? "active" : ""} onClick={() => setTab("activity")}>
-            {record.entity === "cases" ? "Comments & Activity" : "Chatter & Activity"}
+            {record.entity === "cases" ? "Feed" : "Activity"}
           </button>
           <button className={tab === "related" ? "active" : ""} onClick={() => setTab("related")}>
-            {record.entity === "campaigns" ? "Members & Tasks" : "Related Tasks"}
+            {record.entity === "campaigns" ? "Related" : "Related"}
           </button>
         </div>
         <div className="drawerbody">
@@ -2580,7 +2625,8 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
   const [key, setKey] = useState("");
   const [webLead, setWebLead] = useState({ name: "", company: "", email: "" });
   const [webCase, setWebCase] = useState({ subject: "", email: "", priority: "Medium" });
-  const [flowForm, setFlowForm] = useState<Row>(null);
+  const [builderFlow, setBuilderFlow] = useState<Row>(null);
+  const [flowTypePicker, setFlowTypePicker] = useState(false);
   const [settingEdits, setSettingEdits] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
@@ -2634,20 +2680,6 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
       toast(`Flow ${flow.code} ${next === "Active" ? "activated" : "deactivated (Draft)"} ✓`);
       load();
     } catch (e) { toast(errMsg(e, "Could not update flow"), true); }
-  }
-  async function saveFlow(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      if (flowForm.id) {
-        await patch(`/api/flows/${flowForm.id}`, { name: flowForm.name, type: flowForm.type, objectName: flowForm.objectName, trigger: flowForm.trigger, schedule: flowForm.schedule });
-        toast("Flow updated ✓ verified.");
-      } else {
-        await post("/api/flows", { ...flowForm, status: "Draft" });
-        toast("Flow created as Draft — activate it to run.");
-      }
-      setFlowForm(null);
-      load();
-    } catch (err) { toast(errMsg(err, "Could not save flow"), true); }
   }
   async function toggleIntegration(it: Row) {
     try {
@@ -2781,70 +2813,96 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
             ["createdAt", "actorName", "action"],
           ))}
           {section === "flows" && (
-            <div className="grid" style={{ gap: 16 }}>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button className="btn primary sm" onClick={() => setFlowForm({ name: "", type: "Record-Triggered", objectName: "Lead", trigger: "", schedule: "" })}>New Flow</button>
-                <span className="mut small">Draft flows cannot run — activate first, like Salesforce.</span>
+            <div className="card">
+              <div className="chead">
+                <span className="oi" style={{ background: "#0176d3" }}>⎇</span>
+                <div>
+                  <div className="hl-type">Process Automation</div>
+                  <h2 style={{ fontSize: 15 }}>Flows</h2>
+                </div>
+                <span className="pill grey">{(data.flows ?? []).length}</span>
+                <span className="spacer" />
+                <button className="btn sm" onClick={load}>↻ Refresh</button>
+                <button className="btn primary sm" onClick={() => setFlowTypePicker(true)}>New Flow</button>
               </div>
-              {flowForm && (
-                <form className="card" onSubmit={(e) => void saveFlow(e)}>
-                  <div className="chead"><h2>{flowForm.id ? `Edit flow ${flowForm.code ?? ""}` : "New Flow"}</h2></div>
-                  <div className="cbody">
-                    <div className="formgrid">
-                      <label className="f"><span>Name</span><input required value={flowForm.name} onChange={(e) => setFlowForm({ ...flowForm, name: e.target.value })} /></label>
-                      <label className="f"><span>Type</span>
-                        <select value={flowForm.type} onChange={(e) => setFlowForm({ ...flowForm, type: e.target.value })}>
-                          {["Record-Triggered", "Scheduled", "Screen", "Autolaunched"].map((o) => <option key={o}>{o}</option>)}
-                        </select></label>
-                      <label className="f"><span>Object</span>
-                        <select value={flowForm.objectName} onChange={(e) => setFlowForm({ ...flowForm, objectName: e.target.value })}>
-                          {["Lead", "Account", "Contact", "Opportunity", "Case", "Campaign", "Task"].map((o) => <option key={o}>{o}</option>)}
-                        </select></label>
-                      <label className="f"><span>Trigger</span><input value={flowForm.trigger ?? ""} placeholder="e.g. On create" onChange={(e) => setFlowForm({ ...flowForm, trigger: e.target.value })} /></label>
-                      <label className="f"><span>Schedule</span><input value={flowForm.schedule ?? ""} placeholder="e.g. Daily 09:00" onChange={(e) => setFlowForm({ ...flowForm, schedule: e.target.value })} /></label>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
-                      <button type="button" className="btn sm" onClick={() => setFlowForm(null)}>Cancel</button>
-                      <button type="submit" className="btn primary sm">Save flow</button>
-                    </div>
-                  </div>
-                </form>
-              )}
-              {(data.flows ?? []).map((f: Row) => (
-                <div key={f.id} className="card">
-                  <div className="chead">
-                    <h2>{f.name}</h2>
-                    <span className="pill grey">{f.code}</span>
-                    <span className={pillClass(f.status)}>{f.status}</span>
-                    <span className="mut small">{f.type} · {f.objectName} · v{f.version} · {f.runsCount} runs{f.schedule ? ` · ${f.schedule}` : ""}</span>
-                    <span className="spacer" />
-                    <button className="btn sm" onClick={() => setFlowForm({ ...f })}>Edit</button>
-                    <button className="btn sm" onClick={() => void toggleFlow(f)}>{f.status === "Active" ? "Deactivate" : "Activate"}</button>
-                    <button className="btn primary sm" disabled={f.status !== "Active"}
-                      title={f.status === "Active" ? "Execute this flow now" : "Activate this flow before running it"}
-                      onClick={() => void runFlow(f)}>▶ Run Flow</button>
-                    <button className="btn sm danger" onClick={async () => {
-                      if (!confirm(`Delete flow ${f.code} ${f.name}?`)) return;
-                      try { await api(`/api/flows/${f.id}`, { method: "DELETE" }); toast("Flow deleted."); load(); }
-                      catch (e) { toast(errMsg(e, "Delete failed"), true); }
-                    }}>Delete</button>
-                  </div>
-                  <div className="cbody">
-                    <div className="flowsteps">
-                      {(f.elements ?? []).map((el: Row, i: number) => (
-                        <span key={el.id ?? i} style={{ display: "contents" }}>
-                          {i > 0 && <span className="farrow">→</span>}
-                          <span className="fnode"><span className="pill">{el.type}</span><br /><b>{el.label}</b></span>
-                        </span>
-                      ))}
-                      {(f.elements ?? []).length === 0 && <span className="mut small">No elements yet — running records a run with no steps.</span>}
-                    </div>
-                    {f.runs?.[0] && <div className="mut small" style={{ marginTop: 8 }}>Last run: {f.runs[0].detail}</div>}
+              <div className="tablewrap">
+                <table>
+                  <thead><tr><th>Flow Label</th><th>Type</th><th>Object</th><th>Status</th><th>Version</th><th>Runs</th><th>Last Run</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    {(data.flows ?? []).map((f: Row) => (
+                      <tr key={f.id} className="row" onClick={() => setBuilderFlow(f)}>
+                        <td><button className="rec" onClick={(e) => { e.stopPropagation(); setBuilderFlow(f); }}>{f.name}</button>
+                          <div className="mut small">{f.code}{f.schedule ? ` · ${f.schedule}` : ""}{f.trigger ? ` · ${f.trigger}` : ""}</div></td>
+                        <td>{f.type}</td>
+                        <td>{f.objectName ?? "—"}</td>
+                        <td><span className={pillClass(f.status)}>{f.status}</span></td>
+                        <td>v{f.version}</td>
+                        <td>{f.runsCount}</td>
+                        <td className="mut small">{f.runs?.[0]?.detail ? String(f.runs[0].detail).slice(0, 60) : "—"}</td>
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                            <button className="btn sm" onClick={() => setBuilderFlow(f)}>Open in Flow Builder</button>
+                            <button className="btn sm" onClick={() => void toggleFlow(f)}>{f.status === "Active" ? "Deactivate" : "Activate"}</button>
+                            <button className="btn primary sm" disabled={f.status !== "Active"}
+                              title={f.status === "Active" ? "Execute this flow now" : "Activate this flow before running it"}
+                              onClick={() => void runFlow(f)}>▶ Run</button>
+                            <button className="btn sm danger" onClick={async () => {
+                              if (!confirm(`Delete flow ${f.code} ${f.name}?`)) return;
+                              try { await api(`/api/flows/${f.id}`, { method: "DELETE" }); toast("Flow deleted."); load(); }
+                              catch (e) { toast(errMsg(e, "Delete failed"), true); }
+                            }}>Delete</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {(data.flows ?? []).length === 0 && <div className="empty">No flows yet — click New Flow to build one in Flow Builder.</div>}
+              </div>
+              <div className="pager"><span className="mut small">Draft flows cannot run — activate first, like Salesforce. Click a flow to open it in Flow Builder.</span></div>
+            </div>
+          )}
+          {flowTypePicker && (
+            <div className="modalback" onClick={() => setFlowTypePicker(false)}>
+              <div className="modal" role="dialog" aria-label="New Flow" onClick={(e) => e.stopPropagation()}>
+                <div className="chead"><h2>New Flow</h2><span className="spacer" />
+                  <button className="btn sm" onClick={() => setFlowTypePicker(false)} aria-label="Close">✕</button></div>
+                <div className="cbody">
+                  <p className="mut small" style={{ marginTop: 0 }}>Choose the type of automation to build. It opens in Flow Builder as a Draft.</p>
+                  <div className="grid g2">
+                    {([
+                      ["Record-Triggered", "Runs when a record is created or updated.", "⚡"],
+                      ["Screen", "Guides users through screens and collects input.", "🖥"],
+                      ["Scheduled", "Runs on a schedule, like daily at 09:00.", "🕘"],
+                      ["Autolaunched", "Runs from agents, buttons or other flows.", "▶"],
+                    ] as [string, string, string][]).map(([type, desc, icon]) => (
+                      <button key={type} className="card" style={{ padding: 12 }}
+                        onClick={async () => {
+                          setFlowTypePicker(false);
+                          try {
+                            const json = await post("/api/flows", {
+                              name: `New ${type} Flow`, type, objectName: "Lead",
+                              trigger: type === "Record-Triggered" ? "On create" : "", schedule: type === "Scheduled" ? "Daily 09:00" : "", status: "Draft",
+                            });
+                            toast("Flow created as Draft — build it, save, then activate.");
+                            load();
+                            setBuilderFlow({ ...(json.data ?? {}), elements: [] });
+                          } catch (e) { toast(errMsg(e, "Could not create flow"), true); }
+                        }}>
+                        <span className="oi lg" style={{ background: "#0176d3" }}>{icon}</span>
+                        <div style={{ fontWeight: 800, marginTop: 6 }}>{type} Flow</div>
+                        <div className="mut small">{desc}</div>
+                      </button>
+                    ))}
                   </div>
                 </div>
-              ))}
-              {(data.flows ?? []).length === 0 && <div className="card"><div className="empty">No flows yet — create one above.</div></div>}
+              </div>
             </div>
+          )}
+          {builderFlow && (
+            <FlowBuilder flow={builderFlow} toast={toast}
+              onClose={() => { setBuilderFlow(null); load(); }}
+              onChanged={load} />
           )}
           {section === "templates" && (
             <SetupCrud title="Templates" resource="templates" rows={data.templates ?? []} toast={toast} onChanged={load}
