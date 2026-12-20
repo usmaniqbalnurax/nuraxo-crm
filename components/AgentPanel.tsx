@@ -100,12 +100,12 @@ export default function AgentPanel({ onChanged }: { onChanged: () => void }) {
   return (
     <>
       <button className="fab" onClick={() => setOpen((o) => !o)} aria-label="Open Nuraxo Agent — chat or call">
-        🦊 Nuraxo Agent
+        <img className="fabimg" src="/icons/nuraxo-circle-192.png" alt="" width={30} height={30} /> Nuraxo Agent
       </button>
       {open && (
         <div className="agentpanel" role="dialog" aria-label="Nuraxo Agent">
           <div className="chead">
-            <span className="oi lg" style={{ background: "linear-gradient(135deg,#5ea8ff,#0066ff 55%,#0a2c63)" }}>🦊</span>
+            <img className="oiimg lg" src="/icons/nuraxo-circle-192.png" alt="Nuraxo" width={40} height={40} />
             <h2>Nuraxo Agent</h2>
             <span className="pill">Auto voice (English)</span>
             <span className="spacer" />
