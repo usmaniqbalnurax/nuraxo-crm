@@ -22,12 +22,12 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:setup": "prisma migrate deploy && tsx prisma/seed.ts",
+    "db:setup": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts",
     "dev": "next dev",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:local": "node tests/run-local.mjs",
-    "vercel-build": "prisma migrate deploy && tsx prisma/seed.ts && prisma generate && next build"
+    "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && next build"
   },
   "version": "1.0.0"
 }
