@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   if (!q) return Response.json({ data: [] });
   const contains = { contains: q, mode: "insensitive" as const };
