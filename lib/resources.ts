@@ -57,6 +57,8 @@ export const RESOURCES: Record<string, ResourceDef> = {
   flows: R("flow",
     ["name","type","status","objectName","trigger","schedule"],
     ["name","code"], { codePrefix: "FL", codeStart: 6, include: { elements: { orderBy: { position: "asc" } }, _count: { select: { runs: true } } } }),
+  // passwordHash / plan / company / planStartedAt are deliberately NOT
+  // writable here: passwords and plan changes go through lib/auth.ts only.
   users: R("user",
     ["name","username","email","title","department","phone","active","frozen","profileId","roleId","managerId"],
     ["name","email","code"], { codePrefix: "US", codeStart: 6, include: { profile: { select: { id: true, name: true } }, role: { select: { id: true, name: true } } } }),
@@ -108,10 +110,50 @@ export function cleanInput(def: ResourceDef, body: Record<string, unknown>) {
   return out;
 }
 
+/** Recursively remove credential fields so they can never reach an API response. */
+export function stripSensitive<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(stripSensitive) as T;
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === "passwordHash" || k === "tokenHash") continue;
+      out[k] = stripSensitive(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+const WRITE_METHODS = new Set(["create", "createMany", "update", "updateMany", "upsert"]);
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function delegate(def: ResourceDef): any {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (prisma as any)[def.delegate];
+  const raw: any = (prisma as any)[def.delegate];
+  // Wrap every delegate call: strip passwordHash/tokenHash from results
+  // (covers list, detail, create and update responses in both resource
+  // routes), and for users refuse credential/plan fields in write payloads
+  // even if a caller bypasses cleanInput's allow-list.
+  return new Proxy(raw, {
+    get(target, prop) {
+      const value = target[prop];
+      if (typeof value !== "function") return value;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return async (...args: any[]) => {
+        if (def.delegate === "user" && WRITE_METHODS.has(String(prop)) && args[0]) {
+          for (const key of ["data", "create", "update"] as const) {
+            const payload = args[0][key];
+            if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+              delete payload.passwordHash;
+              delete payload.plan;
+              delete payload.planStartedAt;
+            }
+          }
+        }
+        return stripSensitive(await value.apply(target, args));
+      };
+    },
+  });
 }
 
 export async function nextCode(def: ResourceDef): Promise<string | undefined> {
