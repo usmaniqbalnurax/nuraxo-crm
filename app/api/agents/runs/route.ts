@@ -1,4 +1,4 @@
-import { resolveAgent } from "@/lib/agents";
+import { recoverStrandedRuns, resolveAgent } from "@/lib/agents";
 import { prisma } from "@/lib/prisma";
 import { jsonError } from "@/lib/resources";
 import { requireUser } from "@/lib/auth";
@@ -24,6 +24,8 @@ export async function GET(req: Request) {
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 100) : 50;
 
   try {
+    // Polling is the recovery trigger for runs stranded by a restart.
+    await recoverStrandedRuns().catch(() => undefined);
     if (runId) {
       const run = await prisma.agentRun.findUnique({
         where: { id: runId },
