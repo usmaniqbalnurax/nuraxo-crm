@@ -105,7 +105,7 @@ export default function AgentPanel({ onChanged }: { onChanged: () => void }) {
       {open && (
         <div className="agentpanel" role="dialog" aria-label="Nuraxo Agent">
           <div className="chead">
-            <span className="oi lg" style={{ background: "#0066ff" }}>🦊</span>
+            <span className="oi lg" style={{ background: "linear-gradient(135deg,#5ea8ff,#0066ff 55%,#0a2c63)" }}>🦊</span>
             <h2>Nuraxo Agent</h2>
             <span className="pill">Auto voice (English)</span>
             <span className="spacer" />
