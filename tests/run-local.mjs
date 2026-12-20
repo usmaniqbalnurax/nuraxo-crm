@@ -35,11 +35,24 @@ async function waitFor(url, label, timeoutMs = 150000) {
   }
   throw new Error(`Timed out waiting for ${label}`);
 }
+let cookie = "";
 async function api(path, opts = {}) {
   const t0 = performance.now();
-  const res = await fetch(`${BASE}${path}`, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers ?? {}) } });
+  const res = await fetch(`${BASE}${path}`, { ...opts, headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}), ...(opts.headers ?? {}) } });
+  const setCookie = res.headers.get("set-cookie");
+  if (setCookie && opts.captureCookie) cookie = setCookie.split(";")[0];
   const json = await res.json().catch(() => ({}));
   return { status: res.status, json, ms: performance.now() - t0 };
+}
+async function waitRun(runId, timeoutMs = 60000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const r = await api(`/api/agents/runs?runId=${runId}`);
+    const run = r.json.data?.[0];
+    if (run && ["completed", "failed", "awaiting_approval"].includes(run.status)) return run;
+    await sleep(400);
+  }
+  throw new Error(`run ${runId} did not finish`);
 }
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body) });
 function pct(sorted, p) { return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))]; }
@@ -87,6 +100,25 @@ try {
   check("seeded leads = 10", health.json.leads === 10, JSON.stringify(health.json));
   check("seeded agents = 6", health.json.agents === 6);
 
+  console.log("== Auth + plans ==");
+  const unauth = await api("/api/dashboard");
+  check("unauthenticated API blocked 401", unauth.status === 401, String(unauth.status));
+  const plans = await api("/api/plans");
+  check("plans public Basic/Standard/Premium $25/$100/$195",
+    plans.json.plans?.map((x) => x.price).join(",") === "25,100,195", JSON.stringify(plans.json).slice(0, 200));
+  const wrong = await post("/api/auth/login", { email: "usmaniqbal580@gmail.com", password: "wrong-password-123" });
+  check("wrong admin password rejected 401", wrong.status === 401);
+  const reg = await api("/api/auth/register", { method: "POST", captureCookie: true,
+    body: JSON.stringify({ name: "Test Admin", email: "test-admin@example.com", company: "Test Co", password: "test-pass-123", plan: "Premium" }) });
+  check("register Premium + auto-login cookie", reg.status === 201 && reg.json.user.plan === "Premium" && cookie.includes("nuraxo_session"), JSON.stringify(reg.json).slice(0, 200));
+  const me = await api("/api/auth/me");
+  check("session me returns user + limits", me.json.user?.email === "test-admin@example.com" && me.json.limits?.maxAgents >= 100);
+  const dup = await post("/api/auth/register", { name: "Dup", email: "test-admin@example.com", password: "test-pass-123", plan: "Basic" });
+  check("duplicate email 409", dup.status === 409);
+  const relogin = await api("/api/auth/login", { method: "POST", captureCookie: true,
+    body: JSON.stringify({ email: "test-admin@example.com", password: "test-pass-123" }) });
+  check("login with correct password", relogin.status === 200 && relogin.json.user.plan === "Premium");
+
   const dash = await api("/api/dashboard");
   check("dashboard pipeline > 0", dash.json.kpis.pipeline > 0);
   check("dashboard hot leads = 4", dash.json.kpis.hotLeads === 4, JSON.stringify(dash.json.kpis));
@@ -113,8 +145,12 @@ try {
   const forecast = await post("/api/command", { prompt: "Forecast the pipeline" });
   check("command forecast", /pipeline/i.test(forecast.json.result), forecast.json.result);
 
-  const qualify = await post("/api/agents/run", { agent: "AG-2", task: "Qualify hot leads" });
-  check("agent run completes + verification", qualify.json.data.status === "completed" && qualify.json.data.verification.hotLeads >= 4, JSON.stringify(qualify.json.data?.verification));
+  const qualifyStart = await post("/api/agents/run", { agent: "AG-2", task: "Qualify hot leads" });
+  check("agent run queued 202", qualifyStart.status === 202 && !!qualifyStart.json.runId, JSON.stringify(qualifyStart.json).slice(0, 200));
+  const qualify = await waitRun(qualifyStart.json.runId);
+  check("agent run completes + verification + step log",
+    qualify.status === "completed" && qualify.verification.hotLeads >= 4 && Array.isArray(qualify.steps) && qualify.steps.length >= 4,
+    JSON.stringify(qualify.verification));
 
   const parallel = await post("/api/agents/run-parallel", {
     items: [
@@ -123,7 +159,13 @@ try {
       { agent: "AG-5", task: "Campaign performance report" },
     ],
   });
-  check("3 agents in parallel complete", parallel.json.data?.length === 3 && parallel.json.data.every((r) => r.status === "completed"), JSON.stringify(parallel.json).slice(0, 300));
+  check("3 agents queued in parallel", parallel.status === 202 && parallel.json.runIds?.length === 3, JSON.stringify(parallel.json).slice(0, 300));
+  const parallelDone = await Promise.all(parallel.json.runIds.map((id) => waitRun(id)));
+  check("3 parallel agents complete", parallelDone.every((r) => r.status === "completed"), parallelDone.map((r) => r.status).join(","));
+
+  const selfTest = await post("/api/agents/self-test", {});
+  check("agent self-test suite passes", selfTest.json.total >= 24 && selfTest.json.passed === selfTest.json.total,
+    `${selfTest.json.passed}/${selfTest.json.total}`);
 
   const delCmd = await post("/api/command", { prompt: `Delete lead ${persistCode}` });
   check("delete requires approval (sensitive mode)", delCmd.json.status === "awaiting_approval", JSON.stringify(delCmd.json));
@@ -138,7 +180,8 @@ try {
   check("web-to-case creates case", webCase.status === 201 && webCase.json.verified === true);
 
   const setup = await api("/api/setup");
-  check("setup users/profiles/flows/integrations", setup.json.users.length === 5 && setup.json.profiles.length === 6 && setup.json.flows.length === 5 && setup.json.integrations.length === 9);
+  check("setup has no passwordHash leak", !JSON.stringify(setup.json).includes("passwordHash") && !JSON.stringify(setup.json).includes("scrypt$"));
+  check("setup users/profiles/flows/integrations", setup.json.users.length === 7 && setup.json.profiles.length === 6 && setup.json.flows.length === 5 && setup.json.integrations.length === 9);
   const flowRun = await post(`/api/flows/${setup.json.flows[0].id}/run`, { recordName: "Test lead" });
   check("flow executes + records run", flowRun.json.data.status === "Completed" && flowRun.json.steps.length >= 3);
 
