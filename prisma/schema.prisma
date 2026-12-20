@@ -56,6 +56,11 @@ model User {
   phone              String?
   active             Boolean             @default(true)
   frozen             Boolean             @default(false)
+  passwordHash       String?
+  plan               String              @default("Basic") // Basic | Standard | Premium
+  company            String?
+  planStartedAt      DateTime?
+  sessions           Session[]
   lastLoginAt        DateTime?
   profileId          String?
   profile            Profile?            @relation(fields: [profileId], references: [id])
@@ -80,6 +85,18 @@ model User {
   @@index([profileId])
   @@index([roleId])
   @@index([managerId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model PermissionSet {
@@ -428,7 +445,8 @@ model AgentRun {
   parentRun    AgentRun?  @relation("RunDelegation", fields: [parentRunId], references: [id])
   childRuns    AgentRun[] @relation("RunDelegation")
   task         String
-  status       String     @default("running") // running | completed | failed | awaiting_approval
+  status       String     @default("queued") // queued | running | completed | failed | awaiting_approval
+  steps        Json? // live step log: [{at, label, detail, state}]
   output       String?
   verification Json?
   startedAt    DateTime   @default(now())

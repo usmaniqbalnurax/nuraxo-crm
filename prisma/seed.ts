@@ -467,6 +467,19 @@ async function main() {
     });
   }
 
+  // Default admin login (password stored only as a scrypt hash, never in plain text)
+  const ADMIN_HASH = "scrypt$8Xkf5LzBSYnehJhukoxcyg==$6sPX+mVkjJGu7fGQ7/Mjh0C7JxOcGbxUgGr+8F0ROOG/12fICFtwu77dwiNbAxs/1rNsEuQuOjKeMRmqfx8ZKA==";
+  await prisma.user.upsert({
+    where: { email: "usmaniqbal580@gmail.com" },
+    update: { passwordHash: ADMIN_HASH, plan: "Premium", active: true, profileId: profiles["System Administrator"], roleId: roles["CEO"] },
+    create: {
+      code: "US-ADMIN", name: "Usman Iqbal", username: "usmaniqbal580@gmail.com", email: "usmaniqbal580@gmail.com",
+      title: "Founder & CEO", department: "Executive", company: "Nuraxtech", active: true,
+      passwordHash: ADMIN_HASH, plan: "Premium", planStartedAt: new Date(),
+      profileId: profiles["System Administrator"], roleId: roles["CEO"],
+    },
+  });
+
   const counts = {
     users: await prisma.user.count(), leads: await prisma.lead.count(), accounts: await prisma.account.count(),
     contacts: await prisma.contact.count(), opportunities: await prisma.opportunity.count(), cases: await prisma.case.count(),
