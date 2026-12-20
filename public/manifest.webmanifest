@@ -1,1 +1,28 @@
-{"background_color": "#ffffff","display":"standalone","icons":[],"name":"Nuraxo CRM","short_name":"Nuraxo","start_url":"/","theme_color":"#0066ff"}
+{
+  "background_color": "#0a1830",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/icons/nuraxo-circle-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nuraxo-circle-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/nuraxo-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "name": "Nuraxo CRM",
+  "short_name": "Nuraxo",
+  "start_url": "/",
+  "theme_color": "#0a1830"
+}
