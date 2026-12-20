@@ -86,7 +86,7 @@ try {
   console.log("== Fresh PostgreSQL (PGlite) + migrations + seed ==");
   rmSync(".test-pgdata", { recursive: true, force: true });
   await startPg();
-  execSync("./node_modules/.bin/prisma migrate deploy", { env: { ...process.env, DATABASE_URL: DB_URL, DATABASE_URL_UNPOOLED: DB_URL }, stdio: "pipe" });
+  execSync("./node_modules/.bin/prisma migrate deploy", { env: { ...process.env, DATABASE_URL: DB_URL, DATABASE_URL_UNPOOLED: DB_URL, PRISMA_SCHEMA_ENGINE_BINARY: `${process.cwd()}/node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x` }, stdio: "pipe" });
   console.log("  ✓ prisma migrate deploy applied");
   const seedOut = execSync("./node_modules/.bin/tsx prisma/seed.ts", { env: { ...process.env, DATABASE_URL: DB_URL, DATABASE_URL_UNPOOLED: DB_URL } }).toString();
   check("seed completed", seedOut.includes("Seed complete"), seedOut.slice(-200));
@@ -184,6 +184,37 @@ try {
   check("setup users/profiles/flows/integrations", setup.json.users.length === 7 && setup.json.profiles.length === 6 && setup.json.flows.length === 5 && setup.json.integrations.length === 9);
   const flowRun = await post(`/api/flows/${setup.json.flows[0].id}/run`, { recordName: "Test lead" });
   check("flow executes + records run", flowRun.json.data.status === "Completed" && flowRun.json.steps.length >= 3);
+
+  console.log("== Salesforce-style working features (button audit APIs) ==");
+  const notif = await api("/api/notifications");
+  check("notifications panel data", notif.status === 200 && Array.isArray(notif.json.data));
+  const gsearch = await api("/api/global-search?q=Sarah");
+  check("global search grouped results", gsearch.status === 200 && JSON.stringify(gsearch.json).includes("Sarah"));
+  const chatter = await post("/api/chatter", { type: "leads", id: sarah.id, name: sarah.name, body: "Called Sarah, follow up Friday", kind: "chatter" });
+  check("chatter post created", chatter.status === 201 && chatter.json.verified === true);
+  const chatterList = await api(`/api/chatter?type=leads&id=${sarah.id}&name=${encodeURIComponent(sarah.name)}`);
+  check("chatter timeline lists post", JSON.stringify(chatterList.json).includes("follow up Friday"));
+  const bulkLead = await post("/api/leads", { name: "Bulk Test", company: "Bulk Co", ownerName: "Usman Iqbal" });
+  const bulk = await post("/api/bulk", { resource: "leads", ids: [bulkLead.json.data.id], action: "update", fields: { status: "Working" } });
+  check("bulk status update", bulk.status === 200 && JSON.stringify(bulk.json).includes("Working") || bulk.json.updated >= 1, JSON.stringify(bulk.json).slice(0, 200));
+  const reports = await api("/api/reports?status=New");
+  check("reports with filters", reports.status === 200 && reports.json.kpis?.pipeline > 0 && Array.isArray(reports.json.pipelineByStage));
+  const campaigns = await api("/api/campaigns?limit=5");
+  const member = await post("/api/campaign-members", { campaignId: campaigns.json.data[0].id, name: "Member Test", email: "member@test.example", status: "Member" });
+  check("campaign member added", member.status === 201 && member.json.verified === true);
+  const convLead = await post("/api/leads", { name: "Convert Test", company: "Convert Co", email: "convert@test.example", ownerName: "Usman Iqbal" });
+  const converted = await post("/api/lead-convert", { id: convLead.json.data.id, createOpportunity: true });
+  check("lead convert with opportunity", converted.status === 200 || converted.status === 201, JSON.stringify(converted.json).slice(0, 200));
+  const planReq = await post("/api/plan-request", { plan: "Standard" });
+  check("plan change request to approvals (no payment)", planReq.status === 201 && /No payment/.test(planReq.json.note ?? ""));
+  const intTest = await post("/api/integration-test", { channel: "Email", message: "Test" });
+  check("integration test labelled simulated", JSON.stringify(intTest.json).toLowerCase().includes("simulated"));
+  const profile = await api("/api/auth/profile");
+  check("my profile loads", profile.status === 200 && profile.json.user?.email === "test-admin@example.com");
+  const badPwChange = await post("/api/auth/change-password", { currentPassword: "not-the-password", newPassword: "new-pass-456" });
+  check("change password rejects wrong current", badPwChange.status === 400 || badPwChange.status === 401, String(badPwChange.status));
+  const adminUser = await post("/api/admin-users", { name: "Managed User", email: "managed@test.example", password: "managed-pass-1", title: "Sales Rep" });
+  check("admin creates user", adminUser.status === 201 && !JSON.stringify(adminUser.json).includes("passwordHash"));
 
   console.log("== Timing (local, production build) ==");
   const timings = [];
