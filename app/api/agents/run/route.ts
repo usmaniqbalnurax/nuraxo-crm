@@ -1,5 +1,4 @@
-import { queueAgentRun, runAgent } from "@/lib/agents";
-import { resolveGeminiKey } from "@/lib/llm";
+import { queueAgentRun } from "@/lib/agents";
 import { jsonError } from "@/lib/resources";
 import { requireUser } from "@/lib/auth";
 
@@ -24,13 +23,17 @@ export async function POST(req: Request) {
     wait?: boolean;
   };
   if (!body.agent || !body.task?.trim()) return jsonError("agent and task are required");
-  const geminiKey = resolveGeminiKey(req.headers.get("x-gemini-key"));
+  const geminiKey = req.headers.get("x-gemini-key");
   try {
+    const { run, completion } = await queueAgentRun(body.agent, body.task, {
+      geminiKey, userPlan: auth.plan,
+    });
     if (body.wait) {
-      const run = await runAgent(body.agent, body.task, undefined, { geminiKey });
-      return Response.json({ runId: run.id, status: run.status, agent: run.agent, data: run });
+      // A failed run is a result, not a transport error: return the run
+      // (with its step log and error output) instead of throwing it away.
+      const finished = await completion;
+      return Response.json({ runId: finished.id, status: finished.status, agent: finished.agent, data: finished });
     }
-    const { run } = await queueAgentRun(body.agent, body.task, { geminiKey });
     return Response.json(
       { runId: run.id, status: "queued", agent: run.agent, data: run },
       { status: 202 },
