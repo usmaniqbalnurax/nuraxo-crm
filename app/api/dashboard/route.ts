@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const [leads, hotLeads, accounts, contacts, openOpps, openCases, criticalCases, activeCampaigns, openTasks, agents, pendingApprovals, activities, pipelineByStage, casesByPriority, leadsByStatus] =
     await Promise.all([
       prisma.lead.count(),
