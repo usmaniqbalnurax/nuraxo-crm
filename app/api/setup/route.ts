@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { getAutonomy } from "@/lib/agents";
+import { requireUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const [users, profiles, roles, permissionSets, groups, flows, integrations, templates, sharing, settings, setupItems, validationRules, approvalProcesses, loginHistory, audit] =
     await Promise.all([
-      prisma.user.findMany({ include: { profile: { select: { name: true } }, role: { select: { name: true } } }, orderBy: { code: "asc" } }),
+      prisma.user.findMany({ omit: { passwordHash: true }, include: { profile: { select: { name: true } }, role: { select: { name: true } } }, orderBy: { code: "asc" } }),
       prisma.profile.findMany({ include: { permissions: true, _count: { select: { users: true } } }, orderBy: { code: "asc" } }),
       prisma.role.findMany({ include: { parent: { select: { name: true } }, _count: { select: { users: true } } }, orderBy: { code: "asc" } }),
       prisma.permissionSet.findMany({ include: { users: { include: { user: { select: { name: true } } } } } }),
