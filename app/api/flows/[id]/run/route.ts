@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { audit, jsonError } from "@/lib/resources";
+import { requireUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
 // Executes a flow's elements server-side and records a FlowRun + automation log.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as { recordName?: string };
   const flow =
