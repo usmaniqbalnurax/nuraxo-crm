@@ -177,7 +177,7 @@ function cloudAllowed(limits: Limits | null, cloud: string): boolean {
 function Logo({ sub = true }: { sub?: boolean }) {
   return (
     <div className="logo">
-      <span className="n">N</span>
+      <img className="logoimg" src="/icons/nuraxo-circle-192.png" alt="Nuraxo" width={38} height={38} />
       <span>Nuraxo CRM{sub && <small>Innovate. Build. Elevate.</small>}</span>
     </div>
   );
@@ -734,7 +734,7 @@ function NotificationsPanel({ onClose, go }: { onClose: () => void; go: (view: s
     void api("/api/notifications", {}, true).then((j) => setItems(j.data ?? [])).catch(() => setItems([]));
   }, []);
   useEffect(load, [load]);
-  const icon: Record<string, string> = { approval: "✓", task: "✅", agent: "🦊", audit: "🕘" };
+  const icon: Record<string, string> = { approval: "✓", task: "✅", agent: "", audit: "🕘" };
   return (
     <div className="usermenu" role="menu" style={{ minWidth: 320, maxWidth: 380 }}>
       <div className="uhead" style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -746,7 +746,7 @@ function NotificationsPanel({ onClose, go }: { onClose: () => void; go: (view: s
       {items !== null && items.length === 0 && <div className="mut small" style={{ padding: 10 }}>All clear — no approvals, due tasks or failures.</div>}
       {(items ?? []).slice(0, 12).map((n) => (
         <button key={n.id} onClick={() => go(n.view ?? "home", n.recordType ? { type: n.recordType, id: n.recordId } : undefined)}>
-          {icon[n.kind] ?? "•"} <b>{n.title}</b>
+          {n.kind === "agent" ? <img className="inlineicon" src="/icons/nuraxo-circle-48.png" alt="" width={18} height={18} /> : (icon[n.kind] ?? "•")} <b>{n.title}</b>
           <span className="mut small" style={{ display: "block" }}>{n.text} · {new Date(n.at).toLocaleString()}</span>
         </button>
       ))}
@@ -1001,7 +1001,7 @@ function Home({ dash, app, user, go, onNew, toast, openRecord }: {
             <div className="cbody">
               {(dash.activities ?? []).slice(0, 5).map((a: Row) => (
                 <div key={a.id} className="actrow">
-                  <span className="oi" style={{ background: a.isAgent ? "#6b3fa0" : "#0066ff" }}>{a.isAgent ? "🦊" : "👤"}</span>
+                  <span className="oi" style={{ background: a.isAgent ? "#6b3fa0" : "#0066ff" }}>{a.isAgent ? <img className="oiimg" src="/icons/nuraxo-circle-48.png" alt="Nuraxo agent" width={26} height={26} /> : "👤"}</span>
                   <div style={{ flex: 1 }}>
                     <b>{a.actorName}</b> {a.isAgent && <span className="pill purple">Agent</span>}
                     <div>{a.text}</div>
@@ -1636,7 +1636,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
                   <div className="mut">No activity recorded for this record yet — post the first update above.</div>}
                 {(timeline?.data ?? []).map((a: Row) => (
                   <div key={a.id} className="actrow">
-                    <span className="oi" style={{ background: a.isAgent ? "#6b3fa0" : "#0066ff" }}>{a.isAgent ? "🦊" : "👤"}</span>
+                    <span className="oi" style={{ background: a.isAgent ? "#6b3fa0" : "#0066ff" }}>{a.isAgent ? <img className="oiimg" src="/icons/nuraxo-circle-48.png" alt="Nuraxo agent" width={26} height={26} /> : "👤"}</span>
                     <div style={{ flex: 1 }}>
                       <b>{a.actorName}</b> {a.isAgent && <span className="pill purple">Agent</span>}
                       <div>{a.text}</div>
@@ -2231,7 +2231,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
           ) : (
             <>
               <div className="sessionhead">
-                <span className="oi lg" style={{ background: selected.color ?? "#6b3fa0" }}>🦊</span>
+                <img className="oiimg lg" src="/icons/nuraxo-circle-192.png" alt="Nuraxo agent" width={40} height={40} />
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <h2>{selected.name} <span className="mut small">{selected.code}</span></h2>
                   <div className="mut small">{selected.role} · {selected.cloud} · {selected.autonomy}</div>

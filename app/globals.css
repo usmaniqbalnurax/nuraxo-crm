@@ -480,3 +480,11 @@ pre.code{background:var(--navy);color:#cfe3ff;border:1px solid var(--navy-2);pad
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* circular Nuraxo mascot site icon */
+.logoimg{width:38px;height:38px;border-radius:50%;flex:none;box-shadow:0 4px 14px rgba(0,102,255,.5)}
+.fab{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 10px}
+.fabimg{width:30px;height:30px;border-radius:50%;flex:none}
+.oiimg{border-radius:50%;flex:none;object-fit:cover}
+.oiimg.lg{width:40px;height:40px}
+.inlineicon{border-radius:50%;vertical-align:-4px}
