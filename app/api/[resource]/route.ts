@@ -1,8 +1,13 @@
 import { RESOURCES, audit, cleanInput, delegate, jsonError, nextCode } from "@/lib/resources";
+import { getSessionUser, requireUser } from "@/lib/auth";
+import { planLimits } from "@/lib/plans";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ resource: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { resource } = await params;
   const def = RESOURCES[resource];
   if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
@@ -41,11 +46,27 @@ export async function GET(req: Request, { params }: { params: Promise<{ resource
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ resource: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { resource } = await params;
   const def = RESOURCES[resource];
   if (!def) return jsonError(`Unknown resource: ${resource}`, 404);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const data = cleanInput(def, body);
+  // Plan gate: agent creation is capped by the signed-in user's plan.
+  // (Middleware only checks cookie presence; this validates the session.)
+  if (resource === "agents") {
+    const user = await getSessionUser(req);
+    if (!user) return jsonError("Not signed in", 401);
+    const limits = planLimits(user.plan);
+    const existingAgents = await prisma.agent.count();
+    if (existingAgents >= limits.maxAgents) {
+      return jsonError(
+        `Your ${user.plan} plan allows up to ${limits.maxAgents} agents. Upgrade to add more.`,
+        403,
+      );
+    }
+  }
   try {
     const code = await nextCode(def);
     if (code) data.code = code;
