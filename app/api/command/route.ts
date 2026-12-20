@@ -1,5 +1,4 @@
 import { executeCommand } from "@/lib/agents";
-import { resolveGeminiKey } from "@/lib/llm";
 import { jsonError } from "@/lib/resources";
 import { requireUser } from "@/lib/auth";
 
@@ -20,11 +19,15 @@ export async function POST(req: Request) {
   if (auth instanceof Response) return auth;
   const body = (await req.json().catch(() => ({}))) as { prompt?: string; agent?: string };
   if (!body.prompt?.trim()) return jsonError("prompt is required");
-  const geminiKey = resolveGeminiKey(req.headers.get("x-gemini-key"));
+  // Browser key only; the server env key is resolved (and tried first)
+  // inside the agent layer. Neither is stored or logged.
+  const geminiKey = req.headers.get("x-gemini-key");
   try {
-    const result = await executeCommand(body.prompt, body.agent, { geminiKey });
+    const result = await executeCommand(body.prompt, body.agent, { geminiKey, userPlan: auth.plan });
     return Response.json(result);
   } catch (e) {
-    return jsonError(e instanceof Error ? e.message : "Command failed", 500);
+    const message = e instanceof Error ? e.message : "Command failed";
+    const clientError = /not found|is disabled|no enabled agents/i.test(message);
+    return jsonError(message, clientError ? 400 : 500);
   }
 }
