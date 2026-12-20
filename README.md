@@ -7,10 +7,11 @@ Agentic CRM (Sales, Service & Marketing Clouds) rebuilt as a real full-stack app
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 (App Router) + React 19 + TypeScript, compact Salesforce Lightning-style UI, Nuraxtech blue / dark grey / white |
+| Frontend | Next.js 15 (App Router) + React 19 + TypeScript, clean full-white Salesforce Lightning-style UI, Nuraxtech blue accents |
 | Backend | Next.js API routes (TypeScript) — generic allow-listed CRUD + dashboard, search, setup, AI Command, agent runs, approvals, flows, Web-to-Lead/Case |
 | Database | PostgreSQL via Prisma ORM 6 — 46 tables, 62 indexes, SQL migrations in `prisma/migrations/` |
-| Agents | Server-side execution against PostgreSQL with read-back verification, parallel runs, delegation, learned rules, approval inbox for sensitive actions |
+| Agents | Async per-agent sessions (queue + live step log), parallel across agents, pretrained Gemini brain (optional key) over a deterministic verified executor, A-to-Z retrieval training (45 entries / 30 modules), feedback rules, approvals, 30-task self-test |
+| Auth & plans | Login-first, scrypt-hashed passwords, httpOnly DB sessions, registration with Basic $25 / Standard $100 / Premium $195 per user/month billed annually (USD, Salesforce-comparable; plan selection only, no card charged), plan gates on agents/clouds |
 | Chat/Call | English-only Nuraxo panel (en-US speech recognition + English voices), code-split and lazy-loaded |
 
 CRM data lives **only** in PostgreSQL. `localStorage` is used solely for UI density
@@ -21,7 +22,7 @@ preference and the optional user-entered Gemini key (never sent to the database)
 Optimized for near-instant feel (literal 0 ms over a network/database is physically
 impossible — these are the measured numbers):
 
-- Static app shell prerendered; **First Load JS 117 kB**, page chunk 13.8 kB, agent panel code-split.
+- Static app shell prerendered; **First Load JS ~123 kB**, agent panel code-split.
 - Client cache (15 s TTL) + idle prefetch of the main clouds → tab switches render from cache instantly.
 - Optimistic create/update/delete; debounced search (220 ms); paginated lists (50/page).
 - Service worker caches only immutable static assets + shell HTML; API/mutations are never cached.
@@ -33,12 +34,14 @@ Measured locally (production build, PGlite PostgreSQL, shared-CPU VM):
 
 | Endpoint | p50 | p95 |
 |---|---|---|
-| `GET /` page HTML | 4 ms | 27 ms |
-| `GET /api/leads` list | 7 ms | 15 ms |
-| `GET /api/leads/:id` detail | 5 ms | 6 ms |
-| `GET /api/dashboard` | 14 ms | 18 ms |
-| `POST /api/leads` create | 10 ms | 16 ms |
-| `PATCH /api/leads/:id` update | 11 ms | 16 ms |
+| `GET /` page HTML | 4 ms | 25 ms |
+| `GET /api/leads` list | 11 ms | 12 ms |
+| `GET /api/leads/:id` detail | 8 ms | 9 ms |
+| `GET /api/dashboard` | 21 ms | 29 ms |
+| `POST /api/leads` create | 13 ms | 17 ms |
+| `PATCH /api/leads/:id` update | 15 ms | 20 ms |
+
+(20 Dec 2026 revamp run, authenticated requests incl. session check; 36/36 e2e checks passed.)
 
 On Vercel + Neon (same region), expect roughly +20–80 ms network/DB latency per API call;
 cached tab switches and optimistic updates still feel instant.
@@ -58,7 +61,7 @@ agents, approvals, Web-to-Lead/Case, timing, and restart persistence:
 
 ```bash
 npm run build
-npm run test:local          # 25 checks
+npm run test:local          # 36 checks
 ```
 
 ## Deploy free: Neon PostgreSQL + Vercel
@@ -97,9 +100,14 @@ contains placeholders only.
   Supports `?q=`, field filters (e.g. `?status=New`), `?page=&limit=`.
   Mutations return a read-back `verified` flag and write an audit log row.
 - `GET /api/dashboard` · `GET /api/search?q=` · `GET /api/setup` · `GET /api/health`
+- `POST /api/auth/login|register|logout`, `GET /api/auth/me`, `GET /api/plans` —
+  login-first auth + Basic/Standard/Premium plans. All other APIs require a session
+  except health and Web-to-Lead/Case.
 - `POST /api/command` — AI Command Center prompt execution
   (create/convert/move/train/delegate/delete-with-approval/automations/reports).
-- `POST /api/agents/run` · `POST /api/agents/run-parallel` — agent execution.
+- `POST /api/agents/run` · `POST /api/agents/run-parallel` — queue agent tasks (202,
+  live step log via `GET /api/agents/runs`); `POST /api/agents/self-test` — 30-task
+  measured self-test (labelled self-test, records cleaned up).
 - `POST /api/approvals/{id}/decide` — approve/reject; approval executes the stored action.
 - `POST /api/flows/{id}/run` — execute a flow, record a FlowRun.
 - `POST /api/web-to-lead` · `POST /api/web-to-case` — public website form endpoints.
@@ -108,8 +116,13 @@ contains placeholders only.
 
 - Integration *sends* (email/WhatsApp/Make/etc.) are logged as `simulated` until real
   provider credentials are connected; no fake "sent" claims.
-- Agent reasoning is deterministic server-side logic (scoring, triage, forecast,
-  reports, CRUD intents), not a hosted LLM. The optional Gemini key is stored only
-  in the user's browser.
-- No login/auth layer yet (demo org, single admin user) — add NextAuth/Auth.js
-  before exposing real customer data publicly.
+- Agent brain: pretrained Gemini (gemini-2.5-flash) parses tasks when a key is
+  available (server `GEMINI_API_KEY` env or the user's browser-stored key, never
+  stored server-side); execution + verification is deterministic server logic.
+  No fine-tuning: training = retrieval over the A-to-Z curriculum + per-agent
+  feedback rules, measured by the 30-task self-test (30/30 on 20 Dec 2026).
+- Agent queue is in-process: a serverless cold start can strand a queued/running
+  run (visible in run history, no auto-resume yet).
+- Auth is real (scrypt + DB sessions) but has no rate limiting, email
+  verification or password reset yet; add those before real customer data.
+- Plans record the chosen tier and enforce feature gates; no payment processing.
