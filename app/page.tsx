@@ -96,7 +96,7 @@ function PlanCards({ selected, current, onSelect }: { selected?: string; current
         const body = (
           <>
             <h3>{p.name} {isCurrent && <span className="pill green">Current plan</span>}{!isCurrent && isSelected && <span className="pill">Selected</span>}</h3>
-            <div className="mut small" style={{ marginBottom: 10 }}>{p.tagline}</div>
+            <div className="mut small" style={{ marginBottom: 6 }}>{p.tagline}</div>
             <div className="price">${p.price}</div>
             <div className="per">USD / user / month, billed annually</div>
             <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
@@ -244,12 +244,12 @@ function AuthScreens({ onAuthed }: { onAuthed: (user: AuthUser, limits: Limits |
               <input type={showPw ? "text" : "password"} required autoComplete="current-password" placeholder="Your password" value={login.password}
                 onChange={(e) => setLogin({ ...login, password: e.target.value })} />
             </label>
-            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
               <button type="button" className="btn sm" onClick={() => setShowPw((v) => !v)}>{showPw ? "Hide password" : "Show password"}</button>
               <button type="button" className="btn sm" onClick={() => setForgot((v) => !v)}>Forgot password?</button>
             </div>
             {forgot && (
-              <div className="authnote" role="note" style={{ marginBottom: 12 }}>
+              <div className="authnote" role="note" style={{ marginBottom: 8 }}>
                 Email password reset is not configured for this workspace, so there is no reset link to send.
                 Ask your workspace admin to reset it in Setup → Users, or log in and use Profile → Change password.
               </div>
@@ -284,8 +284,8 @@ function AuthScreens({ onAuthed }: { onAuthed: (user: AuthUser, limits: Limits |
             </div>
             <div className="kpilabel" style={{ margin: "16px 0 8px" }}>Choose your plan</div>
             <PlanCards selected={reg.plan} onSelect={(name) => setReg({ ...reg, plan: name })} />
-            <div className="authnote" style={{ marginBottom: 14 }}>No card is charged — plan selection only.</div>
-            <button type="button" className="btn sm" style={{ marginBottom: 10 }} onClick={() => setShowPw((v) => !v)}>{showPw ? "Hide password" : "Show password"}</button>
+            <div className="authnote" style={{ marginBottom: 8 }}>No card is charged — plan selection only.</div>
+            <button type="button" className="btn sm" style={{ marginBottom: 6 }} onClick={() => setShowPw((v) => !v)}>{showPw ? "Hide password" : "Show password"}</button>
             <button className="btn primary big" type="submit" disabled={busy}>
               {busy ? "Creating workspace…" : `Create workspace · ${reg.plan} plan`}
             </button>
@@ -855,7 +855,7 @@ function ProfileView({ user, limits, toast, goPlans, onUser }: {
               <label className="f"><span>Phone</span><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
               <label className="f"><span>Company</span><input value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} /></label>
             </div>
-            <button className="btn primary" type="submit" disabled={busy === "profile"} style={{ marginTop: 12 }}>
+            <button className="btn primary" type="submit" disabled={busy === "profile"} style={{ marginTop: 8 }}>
               {busy === "profile" ? "Saving…" : "Save profile"}
             </button>
           </div>
@@ -885,7 +885,7 @@ function ProfileView({ user, limits, toast, goPlans, onUser }: {
                 <div><div className="kpilabel">Max users</div><div>{fmtLimit(limits?.maxUsers)}</div></div>
                 <div><div className="kpilabel">Max agents</div><div>{fmtLimit(limits?.maxAgents)}</div></div>
               </div>
-              <button className="btn" style={{ marginTop: 12 }} onClick={goPlans}>View plans / request upgrade</button>
+              <button className="btn" style={{ marginTop: 8 }} onClick={goPlans}>View plans / request upgrade</button>
             </div>
           </div>
         </div>
@@ -955,7 +955,7 @@ function Home({ dash, app, user, go, onNew, toast, openRecord }: {
               </button>
             ))}
           </div>
-          <div className="grid g2" style={{ marginTop: 16 }}>
+          <div className="grid g2" style={{ marginTop: 10 }}>
             <div className="card">
               <div className="chead"><h2>My Tasks</h2><span className="spacer" /><button className="btn sm" onClick={() => go("tasks")}>View all</button></div>
               <div className="cbody">
@@ -996,7 +996,7 @@ function Home({ dash, app, user, go, onNew, toast, openRecord }: {
               </div>
             </div>
           </div>
-          <div className="card" style={{ marginTop: 16 }}>
+          <div className="card" style={{ marginTop: 10 }}>
             <div className="chead"><h2>Recent Activity</h2></div>
             <div className="cbody">
               {(dash.activities ?? []).slice(0, 5).map((a: Row) => (
@@ -1050,7 +1050,7 @@ function Reports({ dash, toast }: { dash: Row; toast: (t: string, e?: boolean) =
         <div className="cbody">
           {rows.length === 0 && <div className="mut">No data for these filters.</div>}
           {rows.map((row, i) => (
-            <div key={i} style={{ marginBottom: 11 }}>
+            <div key={i} style={{ marginBottom: 7 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <b>{label(row)}</b><span className="mut">{money ? `$${value(row).toLocaleString()}` : value(row)}</span>
               </div>
@@ -1091,7 +1091,7 @@ function Reports({ dash, toast }: { dash: Row; toast: (t: string, e?: boolean) =
         <button className="btn" onClick={exportCsv}>⬇ Export CSV</button>
         <button className="btn" disabled={busy} onClick={() => void load()}>{busy ? "Refreshing…" : "↻ Refresh"}</button>
       </div>
-      <div className="card" style={{ marginBottom: 16 }}><div className="cbody">
+      <div className="card" style={{ marginBottom: 10 }}><div className="cbody">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <label className="f"><span>From date</span><input type="date" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} /></label>
           <label className="f"><span>To date</span><input type="date" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} /></label>
@@ -1102,7 +1102,7 @@ function Reports({ dash, toast }: { dash: Row; toast: (t: string, e?: boolean) =
           <button className="btn" onClick={() => { const f = { from: "", to: "", status: "", stage: "", priority: "" }; setFilters(f); void load(f); }}>Clear</button>
         </div>
       </div></div>
-      <div className="grid g4" style={{ marginBottom: 16 }}>
+      <div className="grid g4" style={{ marginBottom: 10 }}>
         {[
           ["Open Pipeline", `$${Number(k.pipeline ?? 0).toLocaleString()}`],
           ["Weighted Forecast", `$${Number(k.weighted ?? 0).toLocaleString()}`],
@@ -1271,7 +1271,7 @@ function EntityList(props: {
       </div>
 
       {canBulk && selected.size > 0 && (
-        <div className="card" style={{ marginBottom: 12 }}><div className="cbody" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="card" style={{ marginBottom: 8 }}><div className="cbody" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <b>{selected.size} selected</b>
           {bulkField && filterOptions.length > 0 && (
             <>
@@ -1562,7 +1562,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
         <div className="chead">
           <span className="oi lg" style={{ background: cfg?.color ?? "#0066ff" }}>{cfg?.icon ?? "•"}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <h2 style={{ fontSize: 17 }}>{recordName}</h2>
+            <h2 style={{ fontSize: 15 }}>{recordName}</h2>
             <div className="mut small">{cfg?.singular}{record.code ? ` · ${record.code}` : ""}</div>
           </div>
           {cfg?.fields.length ? <button className="btn sm" onClick={onEdit}>Edit</button> : null}
@@ -1630,7 +1630,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
                 onClick={() => void submitPost()}>
                 {busy === "post" ? "Posting…" : record.entity === "cases" ? "Post comment" : "Post to Chatter"}
               </button>
-              <div style={{ marginTop: 16 }}>
+              <div style={{ marginTop: 10 }}>
                 {timeline === null && <><div className="skeleton" /><div className="skeleton" /></>}
                 {timeline !== null && (timeline.data ?? []).length === 0 && (timeline.audit ?? []).length === 0 &&
                   <div className="mut">No activity recorded for this record yet — post the first update above.</div>}
@@ -1660,7 +1660,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
           {tab === "related" && (
             <div>
               {record.entity === "campaigns" && (
-                <div style={{ marginBottom: 18 }}>
+                <div style={{ marginBottom: 10 }}>
                   <div className="kpilabel">Campaign members {members ? `(${members.length})` : ""}</div>
                   {members === null && <div className="skeleton" />}
                   {members !== null && members.length === 0 && <div className="mut" style={{ margin: "8px 0" }}>No members yet — add the first below.</div>}
@@ -1671,7 +1671,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
                       <button className="btn sm danger" onClick={() => void removeMember(m)}>Remove</button>
                     </div>
                   ))}
-                  <div className="formgrid" style={{ marginTop: 10 }}>
+                  <div className="formgrid" style={{ marginTop: 6 }}>
                     <label className="f"><span>Member name</span><input value={member.name} onChange={(e) => setMember({ ...member, name: e.target.value })} /></label>
                     <label className="f"><span>Email</span><input type="email" value={member.email} onChange={(e) => setMember({ ...member, email: e.target.value })} /></label>
                     <label className="f"><span>Status</span>
@@ -1700,7 +1700,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
                     : <span className="pill green">Completed</span>}
                 </div>
               ))}
-              <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                 <input style={{ flex: 1, minWidth: 200, border: "1px solid var(--line)", borderRadius: 7, padding: "7px 10px" }}
                   placeholder="New task for this record…" value={taskSubject} aria-label="New task subject"
                   onChange={(e) => setTaskSubject(e.target.value)}
@@ -1787,7 +1787,7 @@ function EditModal({ entity, initial, onClose, onSave }: { entity: string; initi
               </label>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10 }}>
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn primary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
           </div>
@@ -1828,12 +1828,12 @@ function GeminiKeyPanel({ toast }: { toast: (t: string, e?: boolean) => void }) 
   const [saved, setSaved] = useState(false);
   useEffect(() => { setSaved(Boolean(geminiKey())); }, []);
   return (
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: 8 }}>
       <button className="btn sm" onClick={() => setOpen((o) => !o)}>
         {open ? "Hide" : "Optional Gemini brain"} {saved && <span className="pill green">key saved in this browser</span>}
       </button>
       {open && (
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 6 }}>
           <p className="mut small" style={{ marginTop: 0 }}>
             Paste your own Google AI Studio key to give commands and agents a pretrained LLM brain.
             The key is stored only in this browser (localStorage) and sent as a header with your requests — never saved to the database.
@@ -1946,7 +1946,7 @@ function CommandCenter({ toast, refresh }: { toast: (t: string, e?: boolean) => 
           <GeminiKeyPanel toast={toast} />
         </div>
       </div>
-      <div className="card" style={{ marginTop: 16 }}>
+      <div className="card" style={{ marginTop: 10 }}>
         <div className="chead"><h2>Prompt History</h2></div>
         <div className="cbody">
           {history.length === 0 && <div className="mut">No prompts yet.</div>}
@@ -2179,7 +2179,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
       </div>
 
       {creating && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card" style={{ marginBottom: 10 }}>
           <div className="chead"><h2>Create Agent</h2></div>
           <div className="cbody">
             {createError && <div className="autherr" role="alert">{createError}</div>}
@@ -2198,7 +2198,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
                 </select>
               </label>
             </div>
-            <div style={{ marginTop: 12, display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <div style={{ marginTop: 8, display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button className="btn" onClick={() => setCreating(false)}>Cancel</button>
               <button className="btn primary" onClick={() => void createAgent()}>Create Agent</button>
             </div>
@@ -2302,7 +2302,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
                   {selected.enabled === false && <span className="pill amber">Agent disabled — enable it to assign tasks</span>}
                   <span className="mut small">Runs in the background — switch to another agent and assign a different task in parallel.</span>
                 </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                   <input
                     style={{ flex: 1, minWidth: 220, border: "1px solid var(--line)", borderRadius: 7, padding: "7px 10px" }}
                     placeholder={`Train ${selected.name}: type a rule it should learn…`}
@@ -2316,7 +2316,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
               </div>
 
               <div className="runlog">
-                <div className="kpilabel" style={{ marginTop: 10 }}>Queue & run history {anyLive && <span className="pill green">live</span>}</div>
+                <div className="kpilabel" style={{ marginTop: 6 }}>Queue & run history {anyLive && <span className="pill green">live</span>}</div>
                 {runs.length === 0 && <div className="mut" style={{ padding: "14px 0" }}>No runs yet for {selected.name}. Assign a task above.</div>}
                 {runs.map((r) => {
                   const steps = parseSteps(r);
@@ -2364,7 +2364,7 @@ function AgentWorkspace({ toast, limits, refresh }: {
         </div>
       </div>
 
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 12 }}>
         <Approvals toast={toast} refresh={refresh} embedded />
       </div>
     </div>
@@ -2512,7 +2512,7 @@ function SetupCrud({ title, resource, rows, columns, fields, toast, onChanged, c
       <div className="cbody">
         {createNote && <p className="mut small" style={{ marginTop: 0 }}>{createNote}</p>}
         {editing !== null && (
-          <form onSubmit={(e) => void save(e)} style={{ marginBottom: 16 }}>
+          <form onSubmit={(e) => void save(e)} style={{ marginBottom: 10 }}>
             <div className="kpilabel">{editing.id ? `Edit ${editing.code ?? editing.name ?? ""}` : `New ${singularOf(title)}`}</div>
             {error && <div className="autherr" role="alert">{error}</div>}
             <div className="formgrid">
@@ -2540,7 +2540,7 @@ function SetupCrud({ title, resource, rows, columns, fields, toast, onChanged, c
                 </label>
               ))}
             </div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10 }}>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
               <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
               <button type="submit" className="btn primary sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
             </div>
@@ -2616,7 +2616,7 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
           </label>
         ))}
       </div>
-      <button className="btn primary sm" style={{ marginTop: 12 }} onClick={() => void saveSetting(settingKey)}>Save {settingKey} settings</button>
+      <button className="btn primary sm" style={{ marginTop: 8 }} onClick={() => void saveSetting(settingKey)}>Save {settingKey} settings</button>
     </div>
   );
 
@@ -2803,7 +2803,7 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
                       <label className="f"><span>Trigger</span><input value={flowForm.trigger ?? ""} placeholder="e.g. On create" onChange={(e) => setFlowForm({ ...flowForm, trigger: e.target.value })} /></label>
                       <label className="f"><span>Schedule</span><input value={flowForm.schedule ?? ""} placeholder="e.g. Daily 09:00" onChange={(e) => setFlowForm({ ...flowForm, schedule: e.target.value })} /></label>
                     </div>
-                    <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10 }}>
+                    <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
                       <button type="button" className="btn sm" onClick={() => setFlowForm(null)}>Cancel</button>
                       <button type="submit" className="btn primary sm">Save flow</button>
                     </div>
@@ -2906,7 +2906,7 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
                     </div>
                     <p className="mut">{it.description}</p>
                     <div className="mut small">{it._count?.events ?? it.events?.length ?? 0} event(s) logged. Sends are simulated until real provider credentials are connected — nothing is actually sent. Secrets are never stored in the database.</div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
                       <button className="btn sm primary" onClick={() => void toggleIntegration(it)}>
                         {it.connected ? "Disconnect" : "Connect"}
                       </button>
@@ -2928,7 +2928,7 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
                 <label className="f"><span>Email</span><input type="email" value={webLead.email} onChange={(e) => setWebLead({ ...webLead, email: e.target.value })} /></label>
               </div>
               <button
-                className="btn primary" style={{ marginTop: 12 }}
+                className="btn primary" style={{ marginTop: 8 }}
                 disabled={!webLead.name.trim() || !webLead.company.trim()}
                 title={webLead.name.trim() && webLead.company.trim() ? "Create this lead via the public endpoint" : "Name and company are required"}
                 onClick={async () => {
@@ -2961,7 +2961,7 @@ function Setup({ toast, user, limits }: { toast: (t: string, e?: boolean) => voi
                 </label>
               </div>
               <button
-                className="btn primary" style={{ marginTop: 12 }}
+                className="btn primary" style={{ marginTop: 8 }}
                 disabled={!webCase.subject.trim()}
                 title={webCase.subject.trim() ? "Create this case via the public endpoint" : "Subject is required"}
                 onClick={async () => {
