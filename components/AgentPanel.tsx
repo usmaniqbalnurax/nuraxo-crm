@@ -56,9 +56,11 @@ export default function AgentPanel({ onChanged }: { onChanged: () => void }) {
         reply = hit ? `Opened ${hit.code ?? ""} ${hit.label} (${hit.type}).` : `I could not find a record matching "${openMatch[1]}".`;
         if (hit) window.dispatchEvent(new CustomEvent("nuraxo:open", { detail: hit }));
       } else {
+        // Optional Gemini key lives only in this browser; sent as a header, never stored server-side.
+        const geminiKey = localStorage.getItem("nuraxo_gemini_key") ?? localStorage.getItem("nuraxo-gemini-key") ?? "";
         const res = await fetch("/api/command", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(geminiKey ? { "x-gemini-key": geminiKey } : {}) },
           body: JSON.stringify({ prompt: /hot leads/i.test(prompt) ? "Qualify hot leads" : /sales report|forecast/i.test(prompt) ? "Forecast the pipeline" : prompt }),
         });
         const json = await res.json();
