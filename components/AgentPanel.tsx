@@ -65,6 +65,10 @@ export default function AgentPanel({ onChanged }: { onChanged: () => void }) {
         });
         const json = await res.json();
         reply = json.result ?? json.error ?? "Done.";
+        // Pre-trained model insight line (intent + sentiment models).
+        if (json.models?.intent) {
+          reply += `\n[Models: intent ${json.models.intent.intent} ${json.models.intent.confidence}% · sentiment ${json.models.sentiment?.label ?? "Neutral"}]`;
+        }
         onChanged();
       }
       setMsgs((m) => [...m, { from: "bot", text: reply }]);
