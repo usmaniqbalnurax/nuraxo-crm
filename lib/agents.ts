@@ -3,6 +3,7 @@ import { RESOURCES, audit, cleanInput, delegate, nextCode, type ResourceDef } fr
 import { retrieveKnowledge, trainingCoverage } from "./knowledge";
 import { brainLabel, parseTaskWithGemini, resolveGeminiKeys, type IntentPlan } from "./llm";
 import { planLimits } from "./plans";
+import { analyzeSentiment, classifyIntent, extractEntities, nextBestActions } from "./models";
 
 /**
  * Server-side agent + AI Command Center execution.
@@ -1357,8 +1358,16 @@ async function logSimulatedSend(channel: string, recipient: string, message: str
 
 export type StepReporter = (label: string, state: RunStep["state"], detail: string) => Promise<void>;
 
+export type ModelInsights = {
+  intent: ReturnType<typeof classifyIntent>;
+  sentiment: ReturnType<typeof analyzeSentiment>;
+  entities: ReturnType<typeof extractEntities>;
+  nextBestAction?: string;
+};
+
 export type TaskOutcome = IntentResult & {
   brain: string;
+  models: ModelInsights;
   /** Set when a Gemini key was supplied but the LLM was unavailable. */
   brainNote?: string;
   knowledgeUsed: string[];
@@ -1371,6 +1380,26 @@ export async function executeTask(
   opts: RunOptions & { runId?: string; step?: StepReporter } = {},
 ): Promise<TaskOutcome> {
   const step: StepReporter = opts.step ?? (async () => undefined);
+
+  // Pre-trained model modules run on every task: intent classification,
+  // entity extraction, sentiment and next-best-action recommendation.
+  const modelIntent = classifyIntent(task);
+  const modelEntities = extractEntities(task);
+  const modelSentiment = analyzeSentiment(task);
+  const modelNba = nextBestActions({ entity: modelIntent.entity, sentiment: modelSentiment.label });
+  const models: ModelInsights = {
+    intent: modelIntent,
+    sentiment: modelSentiment,
+    entities: modelEntities,
+    nextBestAction: modelNba.actions[0]?.action,
+  };
+  await step(
+    "Pre-trained models", "done",
+    `Intent model: ${modelIntent.intent} (${modelIntent.confidence}% confidence${modelIntent.entity ? `, entity ${modelIntent.entity}` : ""}). ` +
+    `Sentiment: ${modelSentiment.label} (${modelSentiment.score}). ` +
+    `Entities: ${[...modelEntities.emails, ...modelEntities.recordCodes, ...modelEntities.people, ...modelEntities.amounts.map((a) => a.raw)].join(", ") || "none"}. ` +
+    `Next best action: ${models.nextBestAction ?? "—"}.`,
+  );
 
   // Understand: retrieve training knowledge + this agent's rules.
   await step("Understand task", "running", `Reading task and retrieving training knowledge for ${agent.name}.`);
@@ -1444,7 +1473,7 @@ export async function executeTask(
   );
 
   await step("Report", "done", `Status: ${result.status}. Brain: ${brain}.`);
-  return { ...result, brain, brainNote, knowledgeUsed: knowledge.map((k) => k.entry.id), rulesApplied: rules.length };
+  return { ...result, brain, brainNote, models, knowledgeUsed: knowledge.map((k) => k.entry.id), rulesApplied: rules.length };
 }
 
 // ---------- async runs with per-agent queue ----------
@@ -1570,6 +1599,7 @@ async function processRun(runId: string, opts: RunOptions) {
           plan: outcome.plan,
           brain: outcome.brain,
           ...(outcome.brainNote ? { brainNote: outcome.brainNote } : {}),
+          models: outcome.models,
           knowledgeUsed: outcome.knowledgeUsed,
           rulesApplied: outcome.rulesApplied,
           outcomeStatus: outcome.status,
@@ -1664,6 +1694,7 @@ export type CommandResult = {
   agentId?: string;
   runId?: string;
   brain: string;
+  models?: ModelInsights;
 };
 
 function pickAgentFor(prompt: string) {
@@ -1705,10 +1736,15 @@ export async function executeCommand(
   const { run, completion } = await queueAgentRun(agent.id, p, opts);
   const finished = await completion;
   const verification = (finished.verification as Record<string, unknown>) ?? {};
+  const modelInsights = verification.models as ModelInsights | undefined;
+  const baseResult = finished.output ?? "Done.";
   const result: CommandResult = {
     intent: String(verification.intent ?? "agent_task"),
     plan: Array.isArray(verification.plan) ? (verification.plan as string[]) : [],
-    result: finished.output ?? "Done.",
+    result: finished.status === "completed" && modelInsights?.nextBestAction && !baseResult.includes("Next best action")
+      ? `${baseResult}\nNext best action: ${modelInsights.nextBestAction}.`
+      : baseResult,
+    models: modelInsights,
     verification,
     status: finished.status === "completed"
       ? String(verification.outcomeStatus ?? "completed")
