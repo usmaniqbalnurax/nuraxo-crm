@@ -1,5 +1,6 @@
 import { RESOURCES, audit, cleanInput, delegate, jsonError } from "@/lib/resources";
 import { requireUser } from "@/lib/auth";
+import { AI_ENRICHED_ENTITIES, enrichRecord } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ resource
     (await delegate(def).findUnique({ where: { id }, include: def.include }).catch(() => null)) ??
     (await delegate(def).findFirst({ where: { code: id }, include: def.include }).catch(() => null));
   if (!row) return jsonError("Record not found", 404);
-  return Response.json({ data: row });
+  return Response.json({ data: AI_ENRICHED_ENTITIES.has(resource) ? enrichRecord(resource, row) : row });
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ resource: string; id: string }> }) {
