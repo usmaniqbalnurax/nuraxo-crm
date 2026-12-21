@@ -2,6 +2,7 @@ import { RESOURCES, audit, cleanInput, delegate, jsonError, nextCode } from "@/l
 import { getSessionUser, requireUser } from "@/lib/auth";
 import { planLimits } from "@/lib/plans";
 import { prisma } from "@/lib/prisma";
+import { AI_ENRICHED_ENTITIES, enrichRecord } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ resource
       delegate(def).count({ where }),
     ]);
     return Response.json(
-      { data: rows, count: rows.length, total, page, pageSize: take, pages: Math.max(Math.ceil(total / take), 1) },
+      { data: AI_ENRICHED_ENTITIES.has(resource) ? rows.map((r: Record<string, unknown>) => enrichRecord(resource, r)) : rows, count: rows.length, total, page, pageSize: take, pages: Math.max(Math.ceil(total / take), 1) },
       { headers: { "Cache-Control": "private, max-age=5, stale-while-revalidate=30" } },
     );
   } catch (e) {
