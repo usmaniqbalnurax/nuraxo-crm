@@ -1,7 +1,7 @@
 // App-shell cache for instant repeat loads.
 // API responses and mutations are NEVER cached here (correctness first);
 // only immutable Next.js static assets + the shell HTML are cached.
-const CACHE = "nuraxo-shell-v4";
+const CACHE = "nuraxo-shell-v5";
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.add("/")).then(() => self.skipWaiting()));
 });
