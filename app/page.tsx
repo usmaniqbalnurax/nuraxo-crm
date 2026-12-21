@@ -16,13 +16,13 @@ const APPS: Record<string, { color: string; cloud: string; desc: string; tabs: s
   Sales: { color: "#0066ff", cloud: "Sales", desc: "Leads, accounts, contacts, pipeline and forecasting.", tabs: ["home", "leads", "accounts", "contacts", "opportunities", "tasks", "reports", "agents", "command"] },
   Service: { color: "#b25e09", cloud: "Service", desc: "Cases, knowledge base, SLAs and customer satisfaction.", tabs: ["home", "cases", "knowledge", "accounts", "contacts", "reports", "agents", "command"] },
   Marketing: { color: "#ba0517", cloud: "Marketing", desc: "Campaigns, journeys, segments and performance analytics.", tabs: ["home", "campaigns", "journeys", "segments", "leads", "reports", "agents", "command"] },
-  "Agent Studio": { color: "#6b3fa0", cloud: "Agents", desc: "Create, train and run autonomous agents across every cloud.", tabs: ["agents", "command", "approvals", "prompt-history", "home", "reports", "setup"] },
+  "Agent Studio": { color: "#6b3fa0", cloud: "Agents", desc: "Create, train and run autonomous agents across every cloud.", tabs: ["agents", "ai-models", "command", "approvals", "prompt-history", "home", "reports", "setup"] },
 };
 const TAB_LABEL: Record<string, string> = {
   home: "Home", command: "AI Command", leads: "Leads", accounts: "Accounts", contacts: "Contacts",
   opportunities: "Opportunities", cases: "Cases", knowledge: "Knowledge", campaigns: "Campaigns",
   journeys: "Journeys", segments: "Segments", tasks: "Tasks", reports: "Reports",
-  agents: "Agents", setup: "Setup", plans: "Plans", "prompt-history": "Prompt History", approvals: "Approvals",
+  agents: "Agents", "ai-models": "AI Models", setup: "Setup", plans: "Plans", "prompt-history": "Prompt History", approvals: "Approvals",
 };
 /** Which cloud each entity belongs to (for plan gating). */
 const ENTITY_CLOUD: Record<string, string> = {
@@ -36,19 +36,19 @@ type EntityCfg = { label: string; singular: string; icon: string; color: string;
 
 const ENTITIES: Record<string, EntityCfg> = {
   leads: { label: "Leads", singular: "Lead", icon: "🎯", color: "#0b827c", filterField: "status",
-    columns: [["name", "Name"], ["company", "Company"], ["status", "Status"], ["rating", "Rating"], ["score", "Score"], ["ownerName", "Owner"]],
+    columns: [["name", "Name"], ["company", "Company"], ["status", "Status"], ["rating", "Rating"], ["aiLeadScore", "AI Score"], ["aiGrade", "AI Grade"], ["ownerName", "Owner"]],
     fields: [["name", "Name"], ["company", "Company"], ["title", "Title"], ["email", "Email"], ["phone", "Phone"], ["status", "Status", ["New", "Working", "Qualified", "Nurturing", "Converted"]], ["rating", "Rating", ["Hot", "Warm", "Cold"]], ["score", "Score", "number"], ["source", "Source"], ["industry", "Industry"], ["employees", "Employees", "number"], ["ownerName", "Owner"]] },
   accounts: { label: "Accounts", singular: "Account", icon: "🏢", color: "#7f4fc9", filterField: "type",
-    columns: [["name", "Name"], ["industry", "Industry"], ["type", "Type"], ["revenue", "Revenue"], ["city", "City"], ["health", "Health"]],
+    columns: [["name", "Name"], ["industry", "Industry"], ["type", "Type"], ["revenue", "Revenue"], ["health", "Health"], ["aiChurnRisk", "AI Churn Risk %"]],
     fields: [["name", "Name"], ["industry", "Industry"], ["type", "Type", ["Customer", "Prospect", "Partner"]], ["revenue", "Revenue", "number"], ["employees", "Employees", "number"], ["city", "City"], ["phone", "Phone"], ["health", "Health", ["Healthy", "Watch", "At Risk"]]] },
   contacts: { label: "Contacts", singular: "Contact", icon: "👤", color: "#0176d3",
     columns: [["name", "Name"], ["accountName", "Account"], ["title", "Title"], ["email", "Email"], ["phone", "Phone"]],
     fields: [["name", "Name"], ["accountId", "Account", "relation:accounts"], ["title", "Title"], ["email", "Email"], ["phone", "Phone"]] },
   opportunities: { label: "Opportunities", singular: "Opportunity", icon: "💰", color: "#2e844a", filterField: "stage",
-    columns: [["name", "Name"], ["accountName", "Account"], ["amount", "Amount"], ["stage", "Stage"], ["probability", "Prob. %"], ["closeDate", "Close Date"]],
+    columns: [["name", "Name"], ["accountName", "Account"], ["amount", "Amount"], ["stage", "Stage"], ["aiWinProbability", "AI Win %"], ["closeDate", "Close Date"]],
     fields: [["name", "Name"], ["accountId", "Account", "relation:accounts"], ["contactId", "Contact", "relation:contacts"], ["amount", "Amount", "number"], ["stage", "Stage", ["Discovery", "Qualification", "Proposal", "Negotiation", "Closed Won", "Closed Lost"]], ["probability", "Probability %", "number"], ["closeDate", "Close Date", "date"], ["type", "Type", ["New Business", "Expansion", "Renewal"]]] },
   cases: { label: "Cases", singular: "Case", icon: "🎧", color: "#b25e09", filterField: "status",
-    columns: [["subject", "Subject"], ["accountName", "Account"], ["status", "Status"], ["priority", "Priority"], ["origin", "Origin"], ["slaHours", "SLA (h)"]],
+    columns: [["subject", "Subject"], ["accountName", "Account"], ["status", "Status"], ["priority", "Priority"], ["aiPriority", "AI Priority"], ["aiSentiment", "AI Sentiment"]],
     fields: [["subject", "Subject"], ["accountId", "Account", "relation:accounts"], ["contactId", "Contact", "relation:contacts"], ["status", "Status", ["New", "Working", "Escalated", "Closed"]], ["priority", "Priority", ["Low", "Medium", "High", "Critical"]], ["origin", "Origin", ["Email", "Phone", "Web", "Chat"]], ["slaHours", "SLA Hours", "number"]] },
   campaigns: { label: "Campaigns", singular: "Campaign", icon: "📣", color: "#ba0517", filterField: "status",
     columns: [["name", "Name"], ["type", "Type"], ["status", "Status"], ["budget", "Budget"], ["leads", "Leads"], ["revenue", "Revenue"]],
@@ -668,6 +668,7 @@ export default function Page() {
         {view === "command" && <CommandCenter toast={showToast} refresh={() => { void loadDash(true); }} />}
         {view === "agents" && <AgentWorkspace toast={showToast} limits={limits} refresh={() => { void loadDash(true); }} />}
         {view === "approvals" && <Approvals toast={showToast} refresh={() => { void loadDash(true); }} />}
+        {view === "ai-models" && <AiModelsView toast={showToast} />}
         {view === "setup" && <Setup toast={showToast} user={user} limits={limits} />}
         {view === "search" && (
           <SearchResults query={searchQuery} onSearch={(q) => setSearchQuery(q)}
@@ -1413,7 +1414,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
   const [busy, setBusy] = useState("");
   const recordName = record.name ?? record.subject ?? record.title ?? record.code ?? "";
   const skip = new Set(["id", "entity", "ownerId", "accountId", "contactId", "convertedAccountId", "convertedContactId"]);
-  const entries = Object.entries(record).filter(([k, v]) => !skip.has(k) && v !== null && v !== undefined && typeof v !== "object");
+  const entries = Object.entries(record).filter(([k, v]) => !skip.has(k) && !k.startsWith("ai") && v !== null && v !== undefined && typeof v !== "object");
 
   const loadTimeline = useCallback(() => {
     void api(`/api/chatter?type=${encodeURIComponent(record.entity)}&id=${encodeURIComponent(record.id)}&name=${encodeURIComponent(recordName)}`, {}, true)
@@ -1632,6 +1633,21 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
         </div>
         <div className="drawerbody">
           {tab === "details" && (
+            <>
+            {(record.aiLeadScore !== undefined || record.aiWinProbability !== undefined || record.aiChurnRisk !== undefined || record.aiPriority !== undefined) && (
+              <div className="card" style={{ marginBottom: 10 }}>
+                <div className="chead"><h2>✦ AI Insights <span className="pill green">pre-trained models</span></h2></div>
+                <div className="cbody">
+                  <div className="formgrid">
+                    {record.aiLeadScore !== undefined && <div><div className="kpilabel">AI Lead Score</div><div><b>{record.aiLeadScore}/100</b> · Grade {record.aiGrade}</div></div>}
+                    {record.aiWinProbability !== undefined && <div><div className="kpilabel">AI Win Probability</div><div><b>{record.aiWinProbability}%</b> · Expected value {fmt("amount", record.aiExpectedValue)}</div></div>}
+                    {record.aiChurnRisk !== undefined && <div><div className="kpilabel">AI Churn Risk</div><div><b>{record.aiChurnRisk}%</b> · {record.aiRiskBand} risk</div></div>}
+                    {record.aiPriority !== undefined && <div><div className="kpilabel">AI Priority / Sentiment</div><div><b>{record.aiPriority}</b> · {record.aiSentiment}</div></div>}
+                    {record.aiNextAction && <div className="wide"><div className="kpilabel">Next Best Action</div><div>{record.aiNextAction}</div></div>}
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="formgrid">
               {entries.map(([k, v]) => (
                 <div key={k} className={String(v).length > 60 ? "wide" : ""}>
@@ -1662,6 +1678,7 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
                 </div>
               )}
             </div>
+            </>
           )}
           {tab === "activity" && (
             <div>
@@ -1759,6 +1776,87 @@ function RecordDrawer({ record, onClose, onEdit, onDelete, toast, userName, onCh
         </div>
       </aside>
     </>
+  );
+}
+
+
+/* ---------------- AI Models (pre-trained model modules) ---------------- */
+function AiModelsView({ toast }: { toast: (t: string, e?: boolean) => void }) {
+  const [models, setModels] = useState<Row[] | null>(null);
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [outputs, setOutputs] = useState<Record<string, Row>>({});
+  const [busy, setBusy] = useState("");
+  useEffect(() => {
+    void api("/api/models", {}, true)
+      .then((j) => {
+        setModels(j.data ?? []);
+        const seed: Record<string, string> = {};
+        for (const m of j.data ?? []) seed[m.id] = m.example ?? "";
+        setInputs(seed);
+      })
+      .catch((e) => { setModels([]); toast(errMsg(e, "Could not load AI models"), true); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  async function runModel(m: Row) {
+    setBusy(m.id);
+    try {
+      const json = await post("/api/models", { model: m.id, input: inputs[m.id] ?? m.example });
+      setOutputs((o) => ({ ...o, [m.id]: json }));
+    } catch (e) { toast(errMsg(e, `${m.name} failed`), true); }
+    finally { setBusy(""); }
+  }
+  async function runAll() {
+    for (const m of models ?? []) await runModel(m);
+    toast(`Ran all ${(models ?? []).length} pre-trained models ✓`);
+  }
+  return (
+    <div>
+      <div className="pagehead">
+        <div>
+          <h1>AI Models</h1>
+          <div className="sub">12 pre-trained model modules powering the chat/call agents and CRM intelligence. They run in-process with baked-in pretrained weights — no external calls, works offline. Try each one live below.</div>
+        </div>
+        <span className="spacer" />
+        <span className="pill green">{models === null ? "Loading…" : `${models.length} models active`}</span>
+        <button className="btn primary" disabled={!models?.length || busy !== ""} onClick={() => void runAll()}>Run all models</button>
+      </div>
+      {models === null && <><div className="skeleton" /><div className="skeleton" /></>}
+      <div className="modelgrid">
+        {(models ?? []).map((m) => {
+          const out = outputs[m.id];
+          return (
+            <div key={m.id} className="card modelcard">
+              <div className="chead">
+                <img className="inlineicon" src="/icons/nuraxo-circle-48.png" alt="" width={20} height={20} />
+                <h2>{m.name}</h2>
+                <span className="pill">v{m.version}</span>
+                <span className="pill green">Active</span>
+              </div>
+              <div className="cbody">
+                <div className="mut small">{m.kind}</div>
+                <p style={{ margin: "4px 0" }}>{m.purpose}</p>
+                <div className="small"><b>Input:</b> {m.input} · <b>Output:</b> {m.output}</div>
+                <div className="small mut"><b>Used in:</b> {m.usedIn}</div>
+                <label className="f" style={{ marginTop: 8 }}>
+                  <span>Live test input</span>
+                  <textarea rows={3} value={inputs[m.id] ?? ""} aria-label={`${m.name} test input`}
+                    onChange={(e) => setInputs((v) => ({ ...v, [m.id]: e.target.value }))} />
+                </label>
+                <button className="btn primary sm" disabled={busy !== ""} onClick={() => void runModel(m)}>
+                  {busy === m.id ? "Running…" : `Run ${m.name}`}
+                </button>
+                {out && (
+                  <div className="modelout">
+                    <div className="small mut">Output · {out.latencyMs} ms</div>
+                    <pre>{JSON.stringify(out.output, null, 2)}</pre>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

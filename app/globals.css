@@ -554,3 +554,12 @@ pre.code{background:#181818;color:#e5e5e5;border:1px solid #444;padding:9px;bord
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* ---------- AI Models page ---------- */
+.modelgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.modelcard .chead{gap:6px;flex-wrap:wrap}
+.modelcard .chead h2{flex:1;min-width:140px}
+.modelcard textarea{width:100%;font-size:12px}
+.modelout{margin-top:8px;background:#f6f9ff;border:1px solid var(--line);border-radius:8px;padding:8px}
+.modelout pre{margin:4px 0 0;font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
+@media(max-width:760px){.modelgrid{grid-template-columns:1fr}}
