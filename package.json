@@ -28,7 +28,8 @@
     "typecheck": "tsc --noEmit",
     "test:local": "node tests/run-local.mjs",
     "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && next build",
-    "test:agents": "node tests/agent-tests.mjs"
+    "test:agents": "node tests/agent-tests.mjs",
+    "test:models": "tsx tests/models-tests.ts"
   },
   "version": "1.0.0"
 }
