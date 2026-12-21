@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { winProbability } from "@/lib/models";
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const auth = await requireUser(req);
@@ -24,8 +25,9 @@ export async function GET(req: Request) {
     ]);
   const pipeline = openOpps.reduce((s, o) => s + o.amount, 0);
   const weighted = openOpps.reduce((s, o) => s + (o.amount * o.probability) / 100, 0);
+  const weightedAi = openOpps.reduce((s, o) => s + winProbability(o).expectedValue, 0);
   return Response.json({
-    kpis: { leads, hotLeads, accounts, contacts, openOpportunities: openOpps.length, pipeline, weighted: Math.round(weighted), openCases, criticalCases, activeCampaigns, openTasks, agents, pendingApprovals },
+    kpis: { leads, hotLeads, accounts, contacts, openOpportunities: openOpps.length, pipeline, weighted: Math.round(weighted), weightedAi: Math.round(weightedAi), openCases, criticalCases, activeCampaigns, openTasks, agents, pendingApprovals },
     pipelineByStage, casesByPriority, leadsByStatus, activities,
   });
 }
